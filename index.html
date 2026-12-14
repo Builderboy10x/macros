@@ -2,17 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MyFitnessBoy">
 <meta name="theme-color" content="#0a6cd6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
 <title>MyFitnessBoy</title>
 <style>
 :root{--blue:#0a6cd6;--blue2:#0857ad;--bg:#f1f2f4;--card:#fff;--ink:#1b1d21;--mut:#6c7280;--line:#e4e6ea;--green:#1d9a5b;--red:#d4372c;--carb:#14a3a3;--fat:#7a4cd8;--pro:#e08a12}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1114;--card:#1a1d22;--ink:#eef0f3;--mut:#9aa1ad;--line:#2a2e35}}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 button,input,select{font:inherit;font-size:16px;color:inherit}
@@ -399,6 +402,8 @@ $('view').addEventListener('click',e=>{
   }
 });
 
+document.addEventListener('gesturestart',e=>e.preventDefault());
+let lastTouch=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouch<300&&!e.target.closest('input,select,textarea'))e.preventDefault();lastTouch=n},{passive:false});
 loadS();render();
 }
 </script>
