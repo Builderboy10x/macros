@@ -252,7 +252,7 @@ function renderMore(){
   <div class="sec-title">My foods</div><div class="card">${S.foods.length?S.foods.map(f=>`<button class="row" data-myfood="${f.id}"><span><div class="nm">${esc(f.name)}</div><div class="mut">${esc(f.brand||'')}</div></span><span class="k">${fmt(f.base.kcal)} cal</span></button>`).join(''):'<div class="empty">Foods you create appear here.</div>'}</div>
   <button class="btn sec" id="newFood">Create a food</button>
   <div class="sec-title">Your data</div><div class="card pad"><div class="mut">Download a copy of everything you've logged.</div>
-  <button class="btn sec" id="exportBtn">Export all my data</button>${user?'<button class="btn del" id="signOut">Sign out</button>':''}</div>
+  <button class="btn sec" id="exportBtn">Export all my data</button><label class="btn sec" for="impFile" style="display:grid;place-items:center">Import a file</label><input type="file" id="impFile" accept=".json,application/json" hidden>${user?'<button class="btn del" id="signOut">Sign out</button>':''}</div>
   <p class="mut" style="padding:0 6px">Food data: Open Food Facts (openfoodfacts.org), Open Database Licence. Generic foods use typical published values.</p>`;
 }
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1600)}
@@ -557,6 +557,11 @@ async function initSync(){
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)pull()});
 }
 
+document.addEventListener('change',async e=>{if(!e.target||e.target.id!=='impFile')return;const file=e.target.files[0];if(!file)return;
+  try{const J=JSON.parse(await file.text());if(!J||!J.days)throw new Error('bad');let n=0;for(const d in J.days)for(const m in J.days[d])n+=(J.days[d][m]||[]).length;
+    mergeInto(S,J);if(J.recent){S.recent=[...(J.recent||[]),...S.recent].filter((f,i,a)=>a.findIndex(g=>g.name===f.name&&g.brand===f.brand)===i).slice(0,40)}
+    save();render();toast('Imported '+n+' entries')}catch(err){toast('That file could not be imported')}
+  e.target.value=''});
 loadS();render();initSync();
 }
 </script>
