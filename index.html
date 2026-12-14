@@ -217,7 +217,7 @@ function doSearch(q){
   const words=q.split(/\s+/).filter(Boolean);
   let local;
   if(!q){const seen=new Set();local=S.recent.filter(f=>{const k=f.name+'|'+f.brand;if(seen.has(k))return false;seen.add(k);return true}).slice(0,20)}
-  else local=allLocal().filter(f=>words.every(w=>(f.name+' '+(f.brand||'')).toLowerCase().includes(w))).slice(0,30);
+  else local=allLocal().filter(f=>{const h=(f.name+' '+(f.brand||'')).toLowerCase();return words.every(w=>h.includes(w)||(w.length>3&&w.endsWith('s')&&h.includes(w.slice(0,-1))))}).slice(0,30);
   picks=[...local];
   let html=`<div class="sec-title">${q?'My foods, recipes &amp; common foods':'Recent'}</div><div class="card">${local.length?local.map((f,i)=>foodRow(f,i)).join(''):`<div class="empty">${q?'No matches here.':'Foods you log will show up here.'}</div>`}</div>`;
   if(q.length>=2)html+=`<div class="sec-title">Online database (brands &amp; supermarkets)</div><div class="card" id="online"><div class="spin">Searching&hellip;</div></div>`;
