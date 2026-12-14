@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Macros">
+<meta name="theme-color" content="#0d7680">
+<title>Macros</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff6f3,#1c1512);--card:light-dark(#ffffff,#2a211d);--ink:light-dark(#1a1817,#f4ece8);--mut:light-dark(#6b625e,#b5aaa5);--teal:#0d7680;--claret:#990f3d;--line:light-dark(#f0dcd5,#3a2e29)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom))}
+h1{font-weight:800;font-size:34px;line-height:1.05;margin:18px 0 4px}
+h2{font-size:18px;margin:0 0 10px}
+.mut{color:var(--mut);font-size:14px}
+.card{background:var(--card);border-radius:16px;padding:16px;margin:14px 0;border:1px solid var(--line)}
+button,input{font:inherit;font-size:16px;border-radius:12px}
+button{min-height:44px;padding:0 16px;border:0;background:var(--teal);color:#fff;font-weight:600;cursor:pointer}
+button.sec{background:transparent;color:var(--teal);border:1.5px solid var(--teal)}
+button.del{background:transparent;color:var(--claret);min-height:32px;padding:0 6px}
+input{min-height:44px;padding:0 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+#reader{width:100%;border-radius:12px;overflow:hidden;background:#000;display:none;margin-top:10px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--teal)}
+.bar.over i{background:var(--claret)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.big{font-size:30px;font-weight:800;line-height:1}
+.prod{display:flex;gap:12px;align-items:flex-start}
+.prod img{width:64px;height:64px;object-fit:contain;border-radius:8px;background:#fff}
+.macros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0;text-align:center}
+.macros b{display:block;font-size:20px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.err{color:var(--claret)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1>Macros</h1>
+<div class="mut" id="today"></div>
+
+<section class="card" id="summary">
+  <div class="row" style="align-items:flex-end">
+    <div><div class="mut">Calories</div><div class="big" id="kcal">0</div></div>
+    <div style="text-align:right" class="mut" id="kcalLeft"></div>
+  </div>
+  <div class="bar" id="kcalBar"><i style="width:0"></i></div>
+  <div class="grid" id="macroGrid"></div>
+</section>
+
+<section class="card">
+  <h2>Scan a barcode</h2>
+  <div class="row">
+    <button id="scanBtn">Open camera</button>
+    <button class="sec" id="stopBtn" style="display:none">Stop</button>
+  </div>
+  <div id="reader"></div>
+  <div class="row" style="margin-top:10px">
+    <input id="code" inputmode="numeric" placeholder="Or type the barcode number">
+    <button class="sec" id="lookBtn" style="flex:0 0 auto">Look up</button>
+  </div>
+  <div id="status" class="mut" style="margin-top:8px"></div>
+</section>
+
+<section class="card" id="result" style="display:none"></section>
+
+<section class="card">
+  <h2>Today's log</h2>
+  <ul id="log"></ul>
+  <div class="mut" id="empty">Nothing logged yet.</div>
+</section>
+
+<p class="mut">Food data from Open Food Facts (openfoodfacts.org), shared under the Open Database Licence. Your log is saved on this phone only, for now.</p>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+{
+const GOALS={kcal:2500,protein:188,carbs:231,fat:92};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const load=()=>{try{return JSON.parse(localStorage.getItem('log-'+dayKey())||'[]')}catch(e){return[]}};
+const save=l=>{try{localStorage.setItem('log-'+dayKey(),JSON.stringify(l))}catch(e){}};
+let scanner=null,current=null;
+
+function render(){
+  $('today').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  const l=load();const t={kcal:0,protein:0,carbs:0,fat:0};
+  l.forEach(e=>{for(const k in t)t[k]+=e[k]||0});
+  $('kcal').textContent=Math.round(t.kcal)+' / '+GOALS.kcal;
+  const left=GOALS.kcal-t.kcal;
+  $('kcalLeft').textContent=left>=0?Math.round(left)+' kcal left':Math.round(-left)+' kcal over';
+  setBar($('kcalBar'),t.kcal/GOALS.kcal);
+  $('macroGrid').innerHTML=[['carbs','Carbs'],['fat','Fat'],['protein','Protein']].map(([k,n])=>
+    `<div><div class="mut">${n}</div><b>${Math.round(t[k])}</b><span class="mut"> / ${GOALS[k]}g</span><div class="bar${t[k]>GOALS[k]?' over':''}"><i style="width:${Math.min(100,t[k]/GOALS[k]*100)}%"></i></div></div>`).join('');
+  $('log').innerHTML=l.map((e,i)=>`<li><span>${esc(e.name)} <span class="mut">${Math.round(e.grams)}g</span></span><span>${Math.round(e.kcal)} kcal <button class="del" data-i="${i}" aria-label="Remove">\u2715</button></span></li>`).join('');
+  $('empty').style.display=l.length?'none':'block';
+}
+function setBar(el,r){el.classList.toggle('over',r>1);el.firstElementChild.style.width=Math.min(100,r*100)+'%'}
+
+async function lookup(code){
+  code=String(code).replace(/\D/g,'');
+  if(!code){$('status').textContent='Enter a barcode number.';return}
+  $('status').textContent='Looking up '+code+'\u2026';$('result').style.display='none';
+  try{
+    const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_quantity,image_front_small_url`);
+    const j=await r.json();
+    if(j.status!==1||!j.product){$('status').innerHTML=`<span class="err">Barcode ${esc(code)} isn't in Open Food Facts yet.</span>`;return}
+    const p=j.product,n=p.nutriments||{};
+    const kcal100=n['energy-kcal_100g']??(n['energy_100g']?n['energy_100g']/4.184:null);
+    current={code,name:[p.product_name,p.brands].filter(Boolean).join(' \u00b7 ')||'Unnamed product',img:p.image_front_small_url,
+      per100:{kcal:+kcal100||0,protein:+n.proteins_100g||0,carbs:+n.carbohydrates_100g||0,fat:+n.fat_100g||0},
+      serving:+p.serving_quantity||100,missing:kcal100==null};
+    $('status').textContent='';showResult();
+  }catch(e){$('status').innerHTML='<span class="err">Couldn\'t reach Open Food Facts. Check your connection and try again.</span>'}
+}
+function showResult(){
+  const c=current;
+  $('result').style.display='block';
+  $('result').innerHTML=`<div class="prod">${c.img?`<img src="${esc(c.img)}" alt="">`:''}<div><h2 style="margin:0">${esc(c.name)}</h2><div class="mut">Barcode ${esc(c.code)}${c.missing?' \u00b7 no calorie data listed':''}</div></div></div>
+  <div class="mut" style="margin-top:12px">Per 100g</div>
+  <div class="macros"><div><b>${Math.round(c.per100.kcal)}</b><span class="mut">kcal</span></div><div><b>${c.per100.protein.toFixed(1)}</b><span class="mut">protein</span></div><div><b>${c.per100.carbs.toFixed(1)}</b><span class="mut">carbs</span></div><div><b>${c.per100.fat.toFixed(1)}</b><span class="mut">fat</span></div></div>
+  <div class="row"><label style="flex:1"><span class="mut">Amount (g)</span><input id="grams" inputmode="decimal" value="${c.serving}"></label></div>
+  <div class="mut" id="calc" style="margin:8px 0"></div>
+  <button id="addBtn" style="width:100%">Add to today</button>`;
+  const upd=()=>{const g=+$('grams').value||0,f=g/100;$('calc').textContent=`${Math.round(c.per100.kcal*f)} kcal \u00b7 ${(c.per100.protein*f).toFixed(1)}g protein \u00b7 ${(c.per100.carbs*f).toFixed(1)}g carbs \u00b7 ${(c.per100.fat*f).toFixed(1)}g fat`};
+  $('grams').addEventListener('input',upd);upd();
+  $('addBtn').addEventListener('click',()=>{
+    const g=+$('grams').value||0,f=g/100,l=load();
+    l.push({name:c.name,code:c.code,grams:g,kcal:c.per100.kcal*f,protein:c.per100.protein*f,carbs:c.per100.carbs*f,fat:c.per100.fat*f,at:new Date().toISOString()});
+    save(l);render();$('result').style.display='none';$('code').value='';$('status').textContent='Added \u2713';
+  });
+  $('result').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+async function startScan(){
+  if(typeof Html5Qrcode==='undefined'){$('status').textContent='Scanner library didn\'t load. Type the number instead.';return}
+  $('reader').style.display='block';$('scanBtn').style.display='none';$('stopBtn').style.display='block';
+  $('status').textContent='Point the camera at the barcode.';
+  const F=Html5QrcodeSupportedFormats;
+  scanner=new Html5Qrcode('reader',{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E],verbose:false});
+  try{
+    await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:260,height:140}},async text=>{await stopScan();$('code').value=text;lookup(text)});
+  }catch(e){await stopScan();$('status').innerHTML='<span class="err">Camera not available. Allow camera access in Safari settings, or type the number.</span>'}
+}
+async function stopScan(){
+  if(scanner){try{await scanner.stop()}catch(e){}try{scanner.clear()}catch(e){}scanner=null}
+  $('reader').style.display='none';$('scanBtn').style.display='block';$('stopBtn').style.display='none';
+}
+
+$('scanBtn').addEventListener('click',startScan);
+$('stopBtn').addEventListener('click',stopScan);
+$('lookBtn').addEventListener('click',()=>lookup($('code').value));
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')lookup($('code').value)});
+$('log').addEventListener('click',e=>{const b=e.target.closest('.del');if(!b)return;const l=load();l.splice(+b.dataset.i,1);save(l);render()});
+render();
+}
+</script>
+</body>
+</html>
