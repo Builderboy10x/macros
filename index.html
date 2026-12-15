@@ -158,6 +158,47 @@ h3{font-size:17px}
 .btn{min-height:46px;border-radius:23px;font-size:16px}
 .field{padding:11px 16px}
 .big4 b{font-size:19px}
+
+/* ---------- diary (MFP day view) ---------- */
+.dhead{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;background:var(--bg);margin:0 -14px 14px;padding:calc(env(safe-area-inset-top) + 6px) 16px 10px;border-bottom:1px solid var(--line)}
+.dhead .circ{width:40px;height:40px;font-size:22px;font-weight:300}
+.dnav{display:flex;align-items:center;gap:14px}
+.dnav .ar{background:none;border:0;padding:6px 8px;font-size:22px;color:var(--ink);line-height:1}
+.dnav .dl{position:relative;background:none;border:0;padding:0;font-size:22px;font-weight:700;display:flex;align-items:center;gap:6px}
+.dnav .dl i{font-style:normal;font-size:14px}
+.dnav .dl input{position:absolute;inset:0;opacity:0;width:100%;min-height:0;border:0}
+.dsum{display:flex;align-items:center;justify-content:space-between;padding:28px 15px 28px 16px}
+.ring{position:relative;width:70px;height:70px;flex:none}
+.ring svg{width:70px;height:70px;transform:rotate(-90deg)}
+.ring div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.ring b{font-size:20px;font-weight:700;letter-spacing:-.3px}.ring span{font-size:13px}
+.dmac{display:flex;flex:1;justify-content:space-around;margin-left:18px;text-align:center}
+.dmac div{display:flex;flex-direction:column;gap:3px;min-width:60px}
+.dmac .pc{font-size:14px;font-weight:600}.dmac b{font-size:18px;font-weight:500}.dmac span{font-size:14px}
+.dbtns{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 0 11px}
+.dbtns button{background:var(--card);border:0;border-radius:10px;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--blue);font-size:14px;font-weight:700}
+.dbtns svg{width:20px;height:20px}
+.dmeal{background:var(--card);border-radius:14px;margin:0 0 11px;padding:15px 15px 14px}
+.dmeal .mh{display:flex;justify-content:space-between;align-items:baseline}
+.dmeal .mh h3{font-size:19px;font-weight:700}.dmeal .mh b{font-size:18px;font-weight:700}
+.dmeal .mm{color:var(--mut);font-size:14px;margin-top:4px;display:flex;gap:12px}.dmeal .mm b{font-weight:700}
+.dmeal hr{border:0;border-top:1px solid var(--line);margin:14px 0 6px}
+.dent{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:none;border:0;padding:8px 0;text-align:left}
+.dent .nm{font-size:16px;display:flex;align-items:center;gap:6px}.dent .nm svg{width:15px;height:15px;flex:none}
+.dent .sb{color:var(--mut);font-size:15px;margin-top:2px}.dent .k{font-size:17px}
+.dent .ck{width:22px;height:22px;border-radius:50%;border:2px solid #9aa0aa;flex:none;display:grid;place-items:center;margin-right:4px}
+.dent.on .ck{background:var(--blue);border-color:var(--blue);color:#fff}.dent .ck svg{width:12px;height:12px}
+.dmeal .lm{display:flex;justify-content:flex-end;margin-top:10px}
+.dmeal.emp{display:flex;justify-content:space-between;align-items:center;padding:13px 15px}
+.lpill{background:var(--soft);color:var(--blue);border:0;border-radius:16px;font-size:16px;font-weight:700;padding:6px 15px}
+.ebar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.ebar button,.ebar label{flex:1;border:0;border-radius:12px;height:44px;font-size:15px;font-weight:700;background:var(--soft);color:var(--blue);position:relative;display:grid;place-items:center}
+.ebar .x{background:#fde8e6;color:var(--red)}.ebar .dn{background:var(--blue);color:#fff}
+.ebar select{position:absolute;inset:0;opacity:0;min-height:0}
+.cday{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:13px 16px;font-size:16px;text-align:left}
+.cday:first-child{border-top:0}
+body.indiary .nav{display:none}body.indiary{background:var(--bg);padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+.dhead{margin-top:-8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -234,7 +275,7 @@ d:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><
 s:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 7c-4-3-8 0-7 5s4 9 7 8c3 1 6-3 7-8s-3-8-7-5zM12 7c0-2 1-4 3-4"/></svg>'};
 const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M5 12l5 5 9-10"/></svg>';
 function renderTop(){
-  $('top').style.display=view==='settings'?'none':'';
+  $('top').style.display=(view==='settings'||view==='diary')?'none':'';
   $('dlabel').textContent=dateLabel();
   try{$('datePick').value=curKey()}catch(e){}
   const mon=new Date(cur);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));const tk=key(new Date()),ck=curKey();
@@ -246,6 +287,7 @@ function renderTop(){
 function render(){
   renderTop();
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===view||(view==='diary'&&b.dataset.v==='today')));
+  if(view!=='diary')dEdit=null;document.body.classList.toggle('indiary',view==='diary');
   ({today:renderToday,diary:renderDiary,progress:renderProgress,settings:renderMore})[view]();
 }
 function calCard(t){const g=S.goals.kcal,rem=g-t.kcal;
@@ -262,13 +304,64 @@ function renderToday(){
     return `<div class="card mcard"><span class="ic">${ICONS[m]}</span><button class="body" data-go="diary"><div class="nm">${n}</div>${L.length?`<div class="sub">${esc(L[0].name)}${L.length>1?` and ${L.length-1} more`:''}<br>${fmt(mt.kcal)} cal</div>`:''}</button>
     <span class="acts"><button class="dots" data-go="diary" aria-label="Open ${n}">&bull;&bull;&bull;</button><button class="pill" data-addmeal="${m}">Log</button></span></div>`}).join('');
 }
+let dEdit=null; // Set of "m:id" when editing
+const SHIELD='<svg viewBox="0 0 24 24"><path fill="#4cc472" d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/><path d="M8 12l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.4"/></svg>';
+function ringSvg(t){
+  const C=[t.c*4,t.f*9,t.p*4],sum=C[0]+C[1]+C[2],R=31,L=2*Math.PI*R,cols=['var(--carb)','var(--fat)','var(--pro)'];
+  if(!sum)return `<svg viewBox="0 0 70 70"><circle cx="35" cy="35" r="${R}" fill="none" stroke="var(--line)" stroke-width="6"/></svg>`;
+  let off=L*60/360,out='';const gap=sum&&C.filter(x=>x>0).length>1?1.5:0;
+  C.forEach((c,i)=>{if(c<=0)return;const len=Math.max(0,L*c/sum-gap);out+=`<circle cx="35" cy="35" r="${R}" fill="none" stroke="${cols[i]}" stroke-width="6" stroke-dasharray="${len} ${L-len}" stroke-dashoffset="${-off}"/>`;off+=L*c/sum});
+  return `<svg viewBox="0 0 70 70">${out}</svg>`}
 function renderDiary(){
   const d=day(curKey()),t=dayTot(curKey());
-  $('view').innerHTML=`<div class="sech" style="margin-top:6px"><button class="link" data-go="today">&#8249; Back</button><h2 style="font-size:20px">Diary</h2><span style="width:50px"></span></div>`+calCard(t)+MEALS.map(([m,n])=>{const L=d[m],mt=tot(L);
-    return `<div class="card"><div class="mealhead"><h3>${n}</h3><b>${fmt(mt.kcal)}</b></div>
-    ${L.map(e=>`<button class="row" data-entry="${m}:${e.id}"><span><div class="nm">${esc(e.name)}</div><div class="mut">${esc([e.brand,e.qty].filter(Boolean).join(', '))}</div></span><span class="k">${fmt(e.kcal)}</span></button>`).join('')}
-    <button class="addlink" data-addmeal="${m}">ADD FOOD</button></div>`}).join('')
-  +`<div class="card pad">${macroBars(t)}</div>`;
+  const C={c:t.c*4,f:t.f*9,p:t.p*4},cs=C.c+C.f+C.p,pc=k=>cs?Math.round(C[k]/cs*100):0;
+  const isGen=e=>e.food&&(e.food.src==='gen'||e.food.src==='off');
+  const ent=(m,e)=>{const k=m+':'+e.id,on=dEdit&&dEdit.has(k);
+    return `<button class="dent${on?' on':''}" data-${dEdit?'esel':'entry'}="${k}">${dEdit?`<span class="ck">${on?CHECK:''}</span>`:''}<span style="flex:1;min-width:0"><div class="nm">${esc(e.name)}${isGen(e)?SHIELD:''}</div><div class="sb">${esc([e.brand,e.qty].filter(Boolean).join(' • '))}</div></span><span class="k">${fmt(e.kcal)}</span></button>`};
+  $('view').innerHTML=`<div class="dhead"><button class="circ" data-go="today" aria-label="Back">&#8249;</button>
+  <div class="dnav"><button class="ar" id="dPrev" aria-label="Previous day">&#8249;</button><button class="dl"><span>${dateLabel()}</span><i>&#9660;</i><input type="date" id="dPick" value="${curKey()}" aria-label="Pick a date"></button><button class="ar" id="dNext" aria-label="Next day">&#8250;</button></div><span style="width:40px"></span></div>
+  <div class="card dsum"><div class="ring">${ringSvg(t)}<div><b>${fmt(t.kcal)}</b><span>cal</span></div></div>
+  <div class="dmac">${[['c','Carbs','#3a8f86'],['f','Fat','var(--fat)'],['p','Protein','#a8641b']].map(([k,n,col])=>`<div><span class="pc" style="color:${col}">${pc(k)}%</span><b>${r0(t[k])} g</b><span>${n}</span></div>`).join('')}</div></div>
+  <div class="dbtns"><button id="dCopy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copy from</button>
+  <button id="dEditB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>${dEdit?'Done':'Edit'}</button></div>`+
+  MEALS.map(([m,n])=>{const L=d[m],mt=tot(L);
+    if(!L.length)return `<div class="dmeal emp"><h3 style="font-size:19px;font-weight:700">${n}</h3>${dEdit?'':`<button class="lpill" data-addmeal="${m}">Log food</button>`}</div>`;
+    return `<div class="dmeal"><div class="mh"><h3>${n}</h3><b>${fmt(mt.kcal)} cal</b></div>
+    <div class="mm"><span><b>C</b> ${r0(mt.c)}g</span><span><b>F</b> ${r0(mt.f)}g</span><span><b>P</b> ${r0(mt.p)}g</span></div><hr>
+    ${L.map(e=>ent(m,e)).join('')}${dEdit?'':`<div class="lm"><button class="lpill" data-addmeal="${m}">Log more</button></div>`}</div>`}).join('')
+  +(dEdit?`<div style="height:80px"></div><div class="ebar"><button class="x" id="eDel">Delete${dEdit.size?' ('+dEdit.size+')':''}</button><label>Move to${mealSelect('').replace('<select id="mealSel">','<select id="eMove"><option value="" selected disabled>Move to</option>')}</label><button class="dn" id="eDone">Done</button></div>`:'');
+  const shift=n=>{cur=new Date(cur);cur.setDate(cur.getDate()+n);dEdit=null;render()};
+  $('dPrev').onclick=()=>shift(-1);$('dNext').onclick=()=>shift(1);
+  $('dPick').onchange=e=>{const v=e.target.value;if(v){const [y,mo,dd]=v.split('-').map(Number);cur=new Date(y,mo-1,dd);dEdit=null;render()}};
+  $('dEditB').onclick=()=>{dEdit=dEdit?null:new Set();render()};
+  $('dCopy').onclick=copyFromScreen;
+  if(dEdit){
+    $('eDone').onclick=()=>{dEdit=null;render()};
+    $('eDel').onclick=()=>{if(!dEdit.size)return toast('Tap items to select them');const D=day(curKey());for(const k of dEdit){const [m,id]=k.split(':');D[m]=D[m].filter(z=>z.id!==id)}const n=dEdit.size;dEdit=new Set();save();render();toast('Deleted '+n+' item'+(n>1?'s':''))};
+    $('eMove').onchange=e=>{const to=e.target.value;if(!dEdit.size){render();return toast('Tap items to select them')}const D=day(curKey());const mv=[];for(const k of dEdit){const [m,id]=k.split(':');if(m===to)continue;const x=D[m].find(z=>z.id===id);if(x){D[m]=D[m].filter(z=>z.id!==id);mv.push(x)}}D[to].push(...mv);dEdit=new Set();save();render();toast('Moved to '+MEALS.find(x=>x[0]===to)[1])};
+  }
+}
+function copyFromScreen(){
+  openSheet({mode:'copy'});
+  const days=[];for(let i=1;i<=14;i++){const x=new Date(cur);x.setDate(x.getDate()-i);const k=key(x);if(hasLog(k))days.push([x,k])}
+  const lbl=x=>{const y=new Date();y.setDate(y.getDate()-1);return key(x)===key(y)?'Yesterday':x.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})};
+  show('Copy from',`<div class="mut" style="padding:0 4px 10px">Pick a day to copy food from into ${dateLabel()==='Today'?'today':dateLabel()}.</div>
+  <div class="card">${days.length?days.map(([x,k])=>`<button class="cday" data-cday="${k}"><span>${lbl(x)}</span><span class="mut">${fmt(dayTot(k).kcal)} cal &#8250;</span></button>`).join(''):'<div class="empty">Nothing logged in the last 2 weeks.</div>'}</div>
+  <div class="field" style="background:var(--card);border-radius:14px"><label for="cPick">Another date</label><input type="date" id="cPick" style="max-width:170px"></div>`,()=>{
+    $('sbody').querySelectorAll('[data-cday]').forEach(b=>b.onclick=()=>copyMealsScreen(b.dataset.cday));
+    $('cPick').onchange=e=>{if(e.target.value)copyMealsScreen(e.target.value)};
+  });
+}
+function copyMealsScreen(k){
+  const src=day(k),[y,mo,dd]=k.split('-').map(Number),x=new Date(y,mo-1,dd);
+  const has=MEALS.filter(([m])=>(src[m]||[]).length);
+  show(x.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}),`<div class="mut" style="padding:0 4px 10px">Choose which meals to copy. They'll be added to the same meals on ${dateLabel()==='Today'?'today':dateLabel()}.</div>
+  <div class="card">${has.length?has.map(([m,n])=>{const L=src[m];return `<button class="dent on" data-cm="${m}" style="padding:12px 16px;border-top:1px solid var(--line)"><span class="ck">${CHECK}</span><span style="flex:1;min-width:0"><div class="nm" style="font-weight:600">${n}</div><div class="sb">${esc(L.map(e=>e.name).join(', '))}</div></span><span class="k">${fmt(tot(L).kcal)}</span></button>`}).join(''):'<div class="empty">Nothing logged that day.</div>'}</div>
+  ${has.length?'<button class="btn" id="cGo">Copy</button>':''}`,()=>{
+    const sel=new Set(has.map(h=>h[0]));
+    $('sbody').querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{const m=b.dataset.cm;sel.has(m)?sel.delete(m):sel.add(m);b.classList.toggle('on',sel.has(m));b.querySelector('.ck').innerHTML=sel.has(m)?CHECK:''});
+    if(has.length)$('cGo').onclick=()=>{if(!sel.size)return;const D=day(curKey());let n=0;for(const m of sel){for(const e of src[m]){D[m].push({...JSON.parse(JSON.stringify(e)),id:uid()});n++}}save();closeSheet();toast('Copied '+n+' item'+(n>1?'s':''))};
+  });
 }
 function renderProgress(){
   const rows=[];const end=new Date(cur);let sum={kcal:0,p:0,c:0,f:0},n=0;
@@ -597,6 +690,7 @@ function primeKb(){try{const k=$('kbPrime');k.focus({preventScroll:true})}catch(
 $('view').addEventListener('click',e=>{
   const go=e.target.closest('[data-go]');if(go){view=go.dataset.go;render();scrollTo(0,0);return}
   const a=e.target.closest('[data-addmeal]');if(a)return openAdd(a.dataset.addmeal);
+  const es=e.target.closest('[data-esel]');if(es&&dEdit){const k=es.dataset.esel;dEdit.has(k)?dEdit.delete(k):dEdit.add(k);render();return}
   const en=e.target.closest('[data-entry]');if(en){const [m,id]=en.dataset.entry.split(':');const x=day(curKey())[m].find(z=>z.id===id);if(!x)return;
     openSheet({mode:'log',meal:m});
     if(x.food){primeKb();foodScreen(x.food,{meal:m,e:x})}
