@@ -173,6 +173,7 @@ h3{font-size:17px}
   <button data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 20V12M12 20V5M19 20v-9M3 20h18"/></svg>Progress</button>
 </div><button class="fab" id="fab" aria-label="Add food">+</button></div>
 <div class="toast" id="toast"></div>
+<input id="kbPrime" inputmode="decimal" tabindex="-1" aria-hidden="true" style="position:fixed;top:40%;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;pointer-events:none">
 <div class="sheet" id="sheet"><div class="shead"><button class="circ" id="back" aria-label="Back">&#8592;</button><b id="stitle"></b><span class="sp"></span><button id="sclose" hidden></button></div><div class="sbody" id="sbody"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
@@ -300,7 +301,7 @@ function openSheet(c){ctx=c;stack=[];$('sheet').classList.add('open');}
 function closeSheet(){if(ctx&&ctx.mode==='auth'&&!user){try{localStorage.setItem('mfb_skip','1')}catch(e){}}stopScan();$('sheet').classList.remove('open');stack=[];ctx=null;render()}
 function show(title,html,after){stack.push([title,html,after]);paint()}
 function paint(){const [title,html,after]=stack[stack.length-1];$('stitle').innerHTML=title;$('sbody').innerHTML=html;$('sbody').scrollTop=0;after&&after()}
-function back(){stopScan();if(stack.length>1){stack.pop();paint()}else closeSheet()}
+function back(){stopScan();try{document.activeElement&&document.activeElement.blur()}catch(e){};if(stack.length>1){stack.pop();paint()}else closeSheet()}
 
 function mealSelect(sel){return `<select id="mealSel">${MEALS.map(([m,n])=>`<option value="${m}"${m===sel?' selected':''}>${n}</option>`).join('')}</select>`}
 
@@ -324,7 +325,11 @@ function searchScreen(){
     $('cScan').onclick=scanScreen;
     if(!ing)$('cQuick').onclick=quickScreen;
     $('cCreate').onclick=()=>createFoodScreen();
-    doSearch('');
+    const sn=ctx.snap;ctx.snap=null;
+    if(sn){$('q').value=sn.q;sTab=sn.tab;document.querySelectorAll('#stabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===sn.tab));
+      if(sn.html.includes('class="spin"'))doSearch(sn.q);else{$('results').innerHTML=sn.html;picks=sn.picks}
+      requestAnimationFrame(()=>{$('sbody').scrollTop=sn.y})}
+    else doSearch('');
   });
 }
 const allLocal=()=>[...S.foods,...S.recipes.map(recipeFood),...GEN];
@@ -412,6 +417,7 @@ function foodScreen(f,edit){
     <div class="mut" style="margin:6px 0 12px">That serving is ${r0(f.base.kcal)} cal &middot; ${r1(f.base.p)} g protein &middot; ${r1(f.base.c)} g carbs &middot; ${r1(f.base.f)} g fat. You only need to tell me once; after that this food is logged in grams.</div>
     <input id="wg" inputmode="decimal" placeholder="Weight in grams"></div>
     <button class="btn" id="wSave">Continue in grams</button>`,()=>{
+      try{$('wg').focus({preventScroll:true})}catch(e){}
       $('wSave').onclick=()=>{const g=+$('wg').value;if(!(g>0))return $('wg').focus();const nf=setFoodWeight(f,g);stack.pop();
         if(edit){const ne={...edit,e:{...edit.e,amt:(edit.e.amt||1)*g}};foodScreen(nf,ne)}else foodScreen(nf)};
     });return}
@@ -430,7 +436,7 @@ function foodScreen(f,edit){
   <button class="btn" id="addIt">${edit?'Save':ing?'Add to recipe':'Add'}</button>
   ${edit?'<button class="btn del" id="delIt">Delete entry</button>':''}`,()=>{
     const upd=()=>{const v=scaled(f,+$('amt').value||0);$('calc').innerHTML=`<div><b>${r0(v.kcal)}</b><span class="mut">kcal</span></div><div><b>${r1(v.c)}</b><span class="mut">carbs</span></div><div><b>${r1(v.f)}</b><span class="mut">fat</span></div><div><b>${r1(v.p)}</b><span class="mut">protein</span></div>`};
-    $('amt').oninput=upd;upd();setTimeout(()=>{try{const a=$('amt');a.focus();a.select()}catch(e){}},250);
+    $('amt').oninput=upd;upd();const fa=()=>{try{const a=$('amt');if(!a)return;a.focus({preventScroll:true});a.setSelectionRange(0,a.value.length)}catch(e){}};fa();setTimeout(fa,60);
     document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{$('amt').value=b.dataset.g;upd()});
     $('addIt').onclick=()=>{
       const amt=+$('amt').value||0;if(!amt)return;
@@ -586,13 +592,14 @@ $('profBtn').onclick=()=>{view='settings';render();scrollTo(0,0)};
 $('datePick').onchange=e=>{const v=e.target.value;if(v){const [y,m,d]=v.split('-').map(Number);cur=new Date(y,m-1,d);render()}};
 $('week').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const [y,m,d]=b.dataset.day.split('-').map(Number);cur=new Date(y,m-1,d);render()};
 $('back').onclick=back;$('sclose').onclick=closeSheet;
-$('sbody').addEventListener('click',e=>{const qb=e.target.closest('[data-quick]');if(qb){const f=picks[+qb.dataset.quick];if(f)quickLog(f);return}const b=e.target.closest('[data-pick]');if(b){const f=picks[+b.dataset.pick];if(f)foodScreen(f)}});
+$('sbody').addEventListener('click',e=>{const qb=e.target.closest('[data-quick]');if(qb){const f=picks[+qb.dataset.quick];if(f)quickLog(f);return}const b=e.target.closest('[data-pick]');if(b){const f=picks[+b.dataset.pick];if(f){primeKb();if($('results')&&ctx)ctx.snap={q:$('q').value,tab:sTab,html:$('results').innerHTML,picks:[...picks],y:$('sbody').scrollTop};foodScreen(f)}}});
+function primeKb(){try{const k=$('kbPrime');k.focus({preventScroll:true})}catch(e){}}
 $('view').addEventListener('click',e=>{
   const go=e.target.closest('[data-go]');if(go){view=go.dataset.go;render();scrollTo(0,0);return}
   const a=e.target.closest('[data-addmeal]');if(a)return openAdd(a.dataset.addmeal);
   const en=e.target.closest('[data-entry]');if(en){const [m,id]=en.dataset.entry.split(':');const x=day(curKey())[m].find(z=>z.id===id);if(!x)return;
     openSheet({mode:'log',meal:m});
-    if(x.food)foodScreen(x.food,{meal:m,e:x});
+    if(x.food){primeKb();foodScreen(x.food,{meal:m,e:x})}
     else show('Entry',`<div class="card pad"><h3>${esc(x.name)}</h3><div class="mut">${r0(x.kcal)} kcal &middot; ${r1(x.p)} g protein &middot; ${r1(x.c)} g carbs &middot; ${r1(x.f)} g fat</div></div><button class="btn del" id="delQ">Delete entry</button>`,()=>{$('delQ').onclick=()=>{const D=day(curKey());D[m]=D[m].filter(z=>z.id!==id);save();closeSheet()}});
     return}
   const rc=e.target.closest('[data-recipe]');if(rc){const r=S.recipes.find(x=>x.id===rc.dataset.recipe);if(r)recipeEditor(JSON.parse(JSON.stringify(r)));return}
