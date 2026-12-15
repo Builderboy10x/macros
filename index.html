@@ -122,6 +122,42 @@ input,select{width:100%;min-height:44px;border:1px solid var(--line);border-radi
 .prow{display:grid;grid-template-columns:44px 1fr 56px;align-items:center;gap:10px;padding:8px 0;font-size:14px}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:22px;font-size:15px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:.92}
+/* sizing tuned to match MyFitnessPal (iPhone points) */
+.top{padding:calc(env(safe-area-inset-top) + 8px) 16px 2px}
+.dateBtn{font-size:34px;gap:8px}.dateBtn i{font-size:15px}
+.avatar{width:42px;height:42px}.avatar svg{width:21px;height:21px}
+.week{grid-template-columns:repeat(7,1fr) 1px 44px;margin:18px 0 8px;gap:2px}
+.wd{font-size:13px;gap:5px}.wd .c{width:19px;height:19px;border-width:1.8px}.wd .c svg{width:11px;height:11px}
+.wsep{height:34px}.flame svg{width:30px;height:38px}.flame b{width:18px;height:18px;font-size:11px;bottom:0}
+main{padding:10px 15px 0}
+.card{border-radius:14px;margin:0 0 8px}
+.pad{padding:16px 21px}
+.calrow{margin:6px 0 12px}.calrow b{font-size:24px}.calrow .of{font-size:15px}.calrow .left b{font-size:20px}
+.bar{height:7px;border-radius:4px}.bar i{border-radius:4px}
+.macros{gap:14px}.macros .v{margin:2px 0 10px}.macros .v b{font-size:20px}
+.sech{margin:24px 2px 10px}.sech h2{font-size:22px}.link{font-size:17px}
+.mcard{padding:15px 14px 15px 14px;gap:12px}.mcard .ic{width:28px;padding-top:4px}.mcard .ic svg{width:24px;height:24px}
+.mcard .nm{font-size:19px;margin-top:2px}.mcard .sub{font-size:15px;margin-top:5px;line-height:1.35}
+.mcard .acts{gap:10px}.dots{font-size:18px}
+.pill{font-size:16px;padding:6px 16px;border-radius:18px}
+.nav{bottom:calc(env(safe-area-inset-bottom) + 2px)}
+.navpill{padding:4px}.navpill button{padding:6px 18px;font-size:11px}.navpill svg{width:24px;height:24px}
+.fab{width:56px;height:56px;font-size:34px}
+.shead{padding:calc(env(safe-area-inset-top) + 6px) 15px 6px}
+.circ{width:40px;height:40px;font-size:19px}.shead .sp{width:40px}.shead b{font-size:17px}
+.sbar{height:40px;padding:0 13px;border-width:1px}.sbar input{font-size:17px}.sbar svg{width:19px;height:19px}.sbar .x{font-size:18px}
+.stabs{gap:18px;padding-top:12px}.stabs button{font-size:15px;padding:4px 0 8px}
+.rh{font-size:20px;margin:16px 2px 8px}
+.fr{border-radius:14px;padding:11px 11px 11px 16px;margin-bottom:6px}
+.fr .nm{font-size:16px}.fr .sub{font-size:14px;margin-top:3px}
+.fr .plus{width:34px;height:34px;font-size:22px}
+.acts3 button{border-radius:12px;padding:8px 4px;font-size:12px}.acts3 svg{width:20px;height:20px}
+.row{padding:12px 16px}.row .nm,.row .k{font-size:15px}
+.mealhead{padding:14px 16px}.addlink{padding:12px 16px;font-size:14px}
+h3{font-size:17px}
+.btn{min-height:46px;border-radius:23px;font-size:16px}
+.field{padding:11px 16px}
+.big4 b{font-size:19px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -177,6 +213,7 @@ function loadS(){
   if(!S)S={goals:{kcal:2500,p:188,c:231,f:92},days:{},foods:[],recipes:[],recent:[]};
   // bring over entries from the first test version
   try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('log-')){const d=k.slice(4),old=JSON.parse(localStorage.getItem(k)||'[]');const dd=day(d);old.forEach(e=>dd.s.push({id:uid(),name:e.name,qty:Math.round(e.grams)+' g',kcal:e.kcal,p:e.protein,c:e.carbs,f:e.fat}));localStorage.removeItem(k);i--}}}catch(e){}
+  migrateGrams(S);
   try{localStorage.setItem('mfb',JSON.stringify(S))}catch(e){}
 }
 function save(){try{localStorage.setItem('mfb',JSON.stringify(S))}catch(e){}markDirty()}
@@ -293,7 +330,7 @@ function searchScreen(){
 const allLocal=()=>[...S.foods,...S.recipes.map(recipeFood),...GEN];
 function hl(name,words){let s=esc(name);for(const w of words){if(w.length<2)continue;const re=new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/s$/,'')+'\\w*)','ig');s=s.replace(re,'<b>$1</b>')}return s}
 function foodRow(f,i,words){
-  const amt=f.lastAmt!=null?f.lastAmt:(f.unit==='g'?(f.serv||100):1);const v=scaled(f,amt);
+  const amt=lastAmtOf(f)||(f.unit==='g'?(f.serv||100):1);const v=scaled(f,amt);
   const amtTxt=f.unit==='g'?r0(amt)+' g':(f.servLabel||(r1(amt)+' serving'+(amt==1?'':'s')));
   const sub=`${fmt(v.kcal)} cal, ${esc(amtTxt)}${f.brand&&f.src!=='gen'?', '+esc(f.brand):''}`;
   return `<div class="fr"><button class="t" data-pick="${i}"><div class="nm">${hl(f.name,words||[])}${f.src==='recipe'?'<span class="tag">Recipe</span>':''}${f.src==='gen'?'<span class="vt">&#10003;</span>':''}</div><div class="sub">${sub}</div></button><button class="plus" data-quick="${i}" aria-label="Add">+</button></div>`}
@@ -333,16 +370,59 @@ function offFood(p){
   return {id:'off'+p.code,code:p.code,name:p.product_name,brand:[...new Set(br)].slice(0,2).join(', '),unit:'g',base:{kcal:+k||0,p:+n.proteins_100g||0,c:+n.carbohydrates_100g||0,f:+n.fat_100g||0},serv:+p.serving_quantity||100,src:'off'};
 }
 
-// ---------- food detail ----------
+// ---------- food detail (grams everywhere) ----------
 function scaled(f,q){const m=f.unit==='g'?q/100:q;return {kcal:f.base.kcal*m,p:f.base.p*m,c:f.base.c*m,f:f.base.f*m}}
+// grams in a logged amount label like "15 g", "340.0 g", "60 gram", "110.0 Grams", "148 g (1c)", "250 ml", "2 5.3 oz container"
+function gramsOf(label){
+  if(!label)return 0;const s=String(label).toLowerCase().trim();let m;
+  if((m=s.match(/^([\d.]+)\s*(g|gr|gram|grams|grm|ml|millilit\w*)\b/)))return +m[1];
+  if((m=s.match(/^([\d.]+)\s*(kg)\b/)))return +m[1]*1000;
+  if((m=s.match(/^([\d.]+)\s*[a-z][^(]*\(\s*([\d.]+)\s*(g|ml)\s*\)/)))return +m[1]*+m[2];
+  if((m=s.match(/^([\d.]+)\s*(oz|ounce|ounces)\b/)))return +m[1]*28.35;
+  if((m=s.match(/^([\d.]+)\s+([\d.]+)\s*(oz)\b/)))return +m[1]*+m[2]*28.35;
+  if((m=s.match(/^([\d.]+)\s+([\d.]+)\s*(g|gram|grams|ml)\b/)))return +m[1]*+m[2];
+  return 0;
+}
+// turn a per-serving food into a per-100 g food, given the weight of that serving
+function toGrams(f,g){if(!f||f.unit==='g'||!(g>0))return f;const k=100/g;
+  return {...f,unit:'g',base:{kcal:f.base.kcal*k,p:f.base.p*k,c:f.base.c*k,f:f.base.f*k},serv:Math.round(g),servLabel:undefined,lastAmt:f.lastAmt!=null?Math.round(f.lastAmt*g):undefined}}
+const fkey=f=>(String(f.name||'')+'|'+String(f.brand||'')).toLowerCase();
+function lastAmtOf(f){const m=S.lastAmts||{};const v=m[fkey(f)];return v!=null&&f.unit==='g'?v:(f.lastAmt!=null?f.lastAmt:null)}
+function setLast(f,amt){(S.lastAmts=S.lastAmts||{})[fkey(f)]=amt}
+function seedLast(st){if(st.lastAmts&&st._seeded)return false;st.lastAmts=st.lastAmts||{};
+  Object.keys(st.days||{}).sort().forEach(d=>Object.values(st.days[d]).forEach(L=>(L||[]).forEach(e=>{if(e.food&&e.food.unit==='g'&&e.amt>0)st.lastAmts[fkey(e.food)]=e.amt})));st._seeded=1;return true}
+function migrateGrams(st){
+  let ch=false;const conv=f=>{if(f&&f.unit==='serving'&&f.src!=='recipe'){const g=gramsOf(f.servLabel);if(g>0){ch=true;return toGrams(f,g)}}return f};
+  st.foods=(st.foods||[]).map(conv);st.recent=(st.recent||[]).map(conv);
+  (st.recipes||[]).forEach(r=>r.items.forEach(it=>{if(it.food&&it.food.unit==='serving'){const g=gramsOf(it.food.servLabel);if(g>0){it.food=toGrams(it.food,g);it.amt=it.amt*g;ch=true}}}));
+  for(const d in (st.days||{}))for(const m in st.days[d])(st.days[d][m]||[]).forEach(e=>{if(e.food&&e.food.unit==='serving'&&e.food.src!=='recipe'){const g=gramsOf(e.food.servLabel);if(g>0){e.food=toGrams(e.food,g);e.amt=(e.amt||1)*g;e.qty=r0(e.amt)+' g';ch=true}}});
+  if(seedLast(st))ch=true;
+  return ch;
+}
+// save a weight the user told us for a piece-based food, everywhere it appears
+function setFoodWeight(f,g){const nf=toGrams(f,g);const same=x=>x&&(x.id===f.id||(x.name===f.name&&x.brand===f.brand&&x.unit==='serving'));
+  let found=false;S.foods=S.foods.map(x=>{if(same(x)){found=true;return {...toGrams(x,g)}}return x});
+  if(!found&&f.src!=='gen'&&f.src!=='off')S.foods.unshift({...nf,src:'my'});
+  S.recent=S.recent.map(x=>same(x)?toGrams(x,g):x);save();return nf}
 function foodScreen(f,edit){
-  const isG=f.unit==='g';
-  const q0=edit?edit.e.amt:(isG?(f.serv||100):1);
   const ing=ctx.mode==='ingredient';
+  if(f.unit!=='g'&&f.src!=='recipe'){ // unknown weight: ask once
+    show('How much does it weigh?',`<div class="card pad"><h3>${esc(f.name)}</h3><div class="mut">${esc(f.brand||'')}</div></div>
+    <div class="card pad"><div style="font-size:17px">How many grams is <b>${esc(f.servLabel||'1 serving')}</b>?</div>
+    <div class="mut" style="margin:6px 0 12px">That serving is ${r0(f.base.kcal)} cal &middot; ${r1(f.base.p)} g protein &middot; ${r1(f.base.c)} g carbs &middot; ${r1(f.base.f)} g fat. You only need to tell me once; after that this food is logged in grams.</div>
+    <input id="wg" inputmode="decimal" placeholder="Weight in grams"></div>
+    <button class="btn" id="wSave">Continue in grams</button>`,()=>{
+      $('wSave').onclick=()=>{const g=+$('wg').value;if(!(g>0))return $('wg').focus();const nf=setFoodWeight(f,g);stack.pop();
+        if(edit){const ne={...edit,e:{...edit.e,amt:(edit.e.amt||1)*g}};foodScreen(nf,ne)}else foodScreen(nf)};
+    });return}
+  const isG=f.unit==='g';
+  const last=isG?lastAmtOf(f):null;const q0=edit?r1(edit.e.amt):(isG?(last||f.serv||100):1);
+  const chips=isG?[...new Set([last,f.serv,50,100,150,200].filter(x=>x>0).map(x=>r0(x)))].slice(0,5):[];
   show(edit?'Edit entry':ing?'Add ingredient':'Add food',`
   <div class="card pad"><h3>${esc(f.name)}</h3><div class="mut">${esc(f.brand||'')}${f.code?' &middot; '+esc(f.code):''}</div></div>
   <div class="card">
-    <div class="field"><label for="amt">${isG?'Amount (grams)':'Number of servings'}</label><input id="amt" inputmode="decimal" value="${q0}"></div>
+    <div class="field"><label for="amt">${isG?'Amount (g)':'Servings'}${last&&!edit?`<div class="mut" style="font-size:13px">Last time: ${r0(last)} g</div>`:''}</label><input id="amt" type="text" inputmode="decimal" enterkeyhint="done" value="${q0}" style="max-width:130px;font-size:20px;font-weight:600"></div>
+    ${chips.length?`<div class="field" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">${chips.map(c=>`<button class="pill" style="padding:8px 14px;font-size:15px" data-g="${c}">${c} g</button>`).join('')}</div>`:''}
     ${ing?'':`<div class="field"><label>Meal</label>${mealSelect(edit?edit.meal:ctx.meal)}</div>`}
   </div>
   <div class="card big4" id="calc"></div>
@@ -350,7 +430,8 @@ function foodScreen(f,edit){
   <button class="btn" id="addIt">${edit?'Save':ing?'Add to recipe':'Add'}</button>
   ${edit?'<button class="btn del" id="delIt">Delete entry</button>':''}`,()=>{
     const upd=()=>{const v=scaled(f,+$('amt').value||0);$('calc').innerHTML=`<div><b>${r0(v.kcal)}</b><span class="mut">kcal</span></div><div><b>${r1(v.c)}</b><span class="mut">carbs</span></div><div><b>${r1(v.f)}</b><span class="mut">fat</span></div><div><b>${r1(v.p)}</b><span class="mut">protein</span></div>`};
-    $('amt').oninput=upd;upd();
+    $('amt').oninput=upd;upd();setTimeout(()=>{try{const a=$('amt');a.focus();a.select()}catch(e){}},250);
+    document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{$('amt').value=b.dataset.g;upd()});
     $('addIt').onclick=()=>{
       const amt=+$('amt').value||0;if(!amt)return;
       if(ing){ctx.draft.items.push({food:slim(f),amt});const d=ctx.draft;closeSheet();recipeEditor(d);return}
@@ -359,16 +440,20 @@ function foodScreen(f,edit){
       const D=day(curKey());
       if(edit){D[edit.meal]=D[edit.meal].filter(x=>x.id!==edit.e.id)}
       D[meal].push(e);
-      if(!edit){S.recent=[{...slim(f),lastAmt:amt},...S.recent.filter(r=>!(r.name===f.name&&r.brand===f.brand))].slice(0,40)}
+      if(isG)setLast(f,amt);
+      S.recent=[{...slim(f),lastAmt:amt},...S.recent.filter(r=>!(r.name===f.name&&r.brand===f.brand))].slice(0,40);
       save();view='today';closeSheet();
     };
     if(edit)$('delIt').onclick=()=>{const D=day(curKey());D[edit.meal]=D[edit.meal].filter(x=>x.id!==edit.e.id);save();closeSheet()};
   });
 }
-function slim(f){return {id:f.id,code:f.code,name:f.name,brand:f.brand,unit:f.unit,base:f.base,serv:f.serv,src:f.src,servLabel:f.servLabel}}
-function quickLog(f){const amt=f.lastAmt!=null?f.lastAmt:(f.unit==='g'?(f.serv||100):1);
+function slim(f){const o={id:f.id,code:f.code,name:f.name,brand:f.brand,unit:f.unit,base:f.base,serv:f.serv,src:f.src};if(f.servLabel)o.servLabel=f.servLabel;return o}
+function quickLog(f){
+  if(f.unit!=='g'&&f.src!=='recipe')return foodScreen(f);
+  const amt=lastAmtOf(f)||(f.unit==='g'?(f.serv||100):1);
   if(ctx.mode==='ingredient'){ctx.draft.items.push({food:slim(f),amt});const d=ctx.draft;closeSheet();recipeEditor(d);return}
   const v=scaled(f,amt),isG=f.unit==='g';day(curKey())[ctx.meal].push({id:uid(),name:f.name,brand:f.brand,qty:isG?r0(amt)+' g':r1(amt)+' serving'+(amt==1?'':'s'),amt,food:slim(f),...v});
+  if(isG)setLast(f,amt);
   S.recent=[{...slim(f),lastAmt:amt},...S.recent.filter(r=>!(r.name===f.name&&r.brand===f.brand))].slice(0,40);save();
   toast(r0(v.kcal)+' cal added to '+MEALS.find(x=>x[0]===ctx.meal)[1]);}
 
@@ -390,22 +475,27 @@ function quickScreen(){
   });
 }
 
-function createFoodScreen(existing){
-  const e=existing||{name:'',brand:'',base:{kcal:'',p:'',c:'',f:''},servLabel:''};
+function createFoodScreen(existing,code){
+  const old=existing&&existing.unit!=='g';
+  const e=existing||{name:'',brand:'',base:{kcal:'',p:'',c:'',f:''},serv:''};
   show(existing?'Edit food':'Create food',`<div class="card">
   <div class="field"><label for="fn">Name</label><input id="fn" style="max-width:200px" value="${esc(e.name)}" placeholder="e.g. Chicken wrap"></div>
   <div class="field"><label for="fb">Brand / place</label><input id="fb" style="max-width:200px" value="${esc(e.brand)}" placeholder="optional"></div>
-  <div class="field"><label for="fs">Serving description</label><input id="fs" style="max-width:200px" value="${esc(e.servLabel||'')}" placeholder="e.g. 1 wrap"></div></div>
-  <div class="sec-title">Nutrition per serving</div><div class="card">
-  <div class="field"><label for="fk">Calories</label><input id="fk" inputmode="decimal" value="${e.base.kcal}"></div>
-  <div class="field"><label for="fp">Protein (g)</label><input id="fp" inputmode="decimal" value="${e.base.p}"></div>
-  <div class="field"><label for="fc">Carbs (g)</label><input id="fc" inputmode="decimal" value="${e.base.c}"></div>
-  <div class="field"><label for="ff">Fat (g)</label><input id="ff" inputmode="decimal" value="${e.base.f}"></div></div>
+  <div class="field"><label for="fsv">${old?'Weight of '+esc(e.servLabel||'1 serving')+' (g)':'Usual portion (g)'}</label><input id="fsv" inputmode="decimal" value="${old?'':(e.serv||'')}" placeholder="${old?'required':'optional'}"></div>
+  ${code||e.code?`<div class="field"><label>Barcode</label><span class="mut">${esc(code||e.code)}</span></div>`:''}</div>
+  <div class="sec-title">${old?'Nutrition per serving':'Nutrition per 100 g'}</div><div class="card">
+  <div class="field"><label for="fk">Calories</label><input id="fk" inputmode="decimal" value="${old?r0(e.base.kcal):(existing?r1(e.base.kcal):'')}"></div>
+  <div class="field"><label for="fp">Protein (g)</label><input id="fp" inputmode="decimal" value="${existing?r1(e.base.p):''}"></div>
+  <div class="field"><label for="fc">Carbs (g)</label><input id="fc" inputmode="decimal" value="${existing?r1(e.base.c):''}"></div>
+  <div class="field"><label for="ff">Fat (g)</label><input id="ff" inputmode="decimal" value="${existing?r1(e.base.f):''}"></div></div>
+  <div class="mut" style="padding:0 4px">${old?'Add the weight above and this food switches to grams.':'Copy these from the nutrition label (the per 100 g column). Leave calories blank to work them out from the macros.'}</div>
   <button class="btn" id="fSave">Save food</button>${existing?'<button class="btn del" id="fDel">Delete food</button>':''}`,()=>{
     $('fSave').onclick=()=>{
       const name=$('fn').value.trim();if(!name)return $('fn').focus();
-      const f={id:existing?existing.id:'my'+uid(),name,brand:$('fb').value.trim(),servLabel:$('fs').value.trim(),unit:'serving',base:{kcal:+$('fk').value||0,p:+$('fp').value||0,c:+$('fc').value||0,f:+$('ff').value||0},src:'my'};
+      const sv=+$('fsv').value||0;if(old&&!(sv>0))return $('fsv').focus();
+      let f={id:existing?existing.id:'my'+uid(),name,brand:$('fb').value.trim(),unit:old?'serving':'g',servLabel:old?e.servLabel:undefined,base:{kcal:+$('fk').value||0,p:+$('fp').value||0,c:+$('fc').value||0,f:+$('ff').value||0},serv:sv||100,src:'my',code:code||e.code};
       if(!f.base.kcal)f.base.kcal=f.base.p*4+f.base.c*4+f.base.f*9;
+      if(old)f=toGrams(f,sv);
       S.foods=[f,...S.foods.filter(x=>x.id!==f.id)];save();
       if(ctx&&(ctx.mode==='log'||ctx.mode==='ingredient')){stack.pop();foodScreen(f)}else closeSheet();
     };
@@ -414,9 +504,10 @@ function createFoodScreen(existing){
 }
 
 // ---------- barcode ----------
-let scanner=null;
+let scanner=null,torchOn=false;
 function scanScreen(){
-  show('Scan barcode',`<div id="reader"></div><div class="mut" id="scanMsg" style="text-align:center">Point the camera at the barcode.</div>
+  show('Scan barcode',`<div id="reader"></div><div class="mut" id="scanMsg" style="text-align:center">Hold the barcode flat inside the box, about 15 cm away.</div>
+  <div style="display:flex;justify-content:center;margin-top:8px"><button class="pill" id="torch" style="display:none">Torch</button></div>
   <div class="search" style="margin-top:14px"><input id="bc" inputmode="numeric" placeholder="Or type the barcode number"><button class="chip" style="min-height:44px;padding:0 14px" id="bcGo">Look up</button></div>`,()=>{
     $('bcGo').onclick=()=>lookupCode($('bc').value);
     startScan();
@@ -424,28 +515,45 @@ function scanScreen(){
 }
 async function startScan(){
   if(typeof Html5Qrcode==='undefined'){$('scanMsg').textContent='Scanner did not load. Type the number instead.';return}
-  const F=Html5QrcodeSupportedFormats;
-  scanner=new Html5Qrcode('reader',{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E],verbose:false});
-  try{await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:260,height:130}},async code=>{await stopScan();lookupCode(code)})}
-  catch(e){await stopScan();const m=$('scanMsg');if(m)m.textContent='Camera not available. Allow camera access for Safari, or type the number.'}
+  const F=Html5QrcodeSupportedFormats;torchOn=false;
+  scanner=new Html5Qrcode('reader',{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128],verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+  const box=(w,h)=>({width:Math.floor(w*0.88),height:Math.floor(Math.min(h*0.5,w*0.5))});
+  try{
+    await scanner.start({facingMode:'environment'},{fps:15,qrbox:box,aspectRatio:1.333,disableFlip:true,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}},async code=>{if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){};await stopScan();lookupCode(code)});
+    try{const cap=scanner.getRunningTrackCapabilities&&scanner.getRunningTrackCapabilities();if(cap&&cap.torch){const t=$('torch');t.style.display='';t.onclick=async()=>{torchOn=!torchOn;try{await scanner.applyVideoConstraints({advanced:[{torch:torchOn}]})}catch(e){}t.textContent=torchOn?'Torch off':'Torch'}}}catch(e){}
+  }catch(e){await stopScan();const m=$('scanMsg');if(m)m.textContent='Camera not available. Allow camera access for this app in Settings, or type the number.'}
 }
 async function stopScan(){if(scanner){const s=scanner;scanner=null;try{await s.stop()}catch(e){}try{s.clear()}catch(e){}}}
+function codeVariants(c){const v=[c];if(c.length===12)v.push('0'+c);if(c.length===13&&c[0]==='0')v.push(c.slice(1));if(c.length===14&&c[0]==='0')v.push(c.slice(1));if(c.length===8)v.push('00000'+c);return [...new Set(v)]}
+async function offLookup(c){const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+c+'.json?fields=code,product_name,product_name_en,generic_name,brands,nutriments,serving_quantity');const j=await r.json();if(j.status!==1||!j.product)return null;const p=j.product;p.product_name=p.product_name||p.product_name_en||p.generic_name;return offFood({...p,code:c})}
+async function usdaLookup(c){
+  const r=await fetch('https://api.nal.usda.gov/fdc/v1/foods/search?api_key=DEMO_KEY&dataType=Branded&pageSize=5&query='+c);if(!r.ok)return null;const j=await r.json();
+  const it=(j.foods||[]).find(x=>String(x.gtinUpc||'').replace(/^0+/,'')===c.replace(/^0+/,''));if(!it)return null;
+  const g=n=>{const x=(it.foodNutrients||[]).find(q=>n.test(q.nutrientName)&&(!q.unitName||!/kJ/i.test(q.unitName)));return x?+x.value:0};
+  const name=String(it.description||'').toLowerCase().replace(/\b\w/g,s=>s.toUpperCase());
+  return {id:'usda'+c,code:c,name,brand:it.brandOwner||it.brandName||'',unit:'g',base:{kcal:g(/^Energy/),p:g(/^Protein/),c:g(/^Carbohydrate/),f:g(/^Total lipid/)},serv:+it.servingSize&&/g/i.test(it.servingSizeUnit||'')?+it.servingSize:100,src:'off'};
+}
 async function lookupCode(code){
   await stopScan();
   code=String(code).replace(/\D/g,'');if(!code)return;
-  const m=$('scanMsg');if(m)m.textContent='Looking up '+code+'\u2026';
-  try{
-    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=code,product_name,brands,nutriments,serving_quantity');
-    const j=await r.json();const f=j.status===1&&j.product?offFood({...j.product,code}):null;
-    if(!f){const mm=$('scanMsg');if(mm)mm.innerHTML='Barcode '+esc(code)+' isn\'t in the database yet. Create it as your own food instead.';return}
-    stack.pop();foodScreen(f);
-  }catch(e){const mm=$('scanMsg');if(mm)mm.textContent='Couldn\'t reach the database. Check your connection.'}
+  const msg=t=>{const m=$('scanMsg');if(m)m.innerHTML=t};
+  msg('Looking up '+esc(code)+'\u2026');
+  const vs=codeVariants(code);
+  const mine=S.foods.find(f=>f.code&&vs.includes(f.code));if(mine){stack.pop();return foodScreen(mine)}
+  let f=null,net=false;
+  for(const c of vs){try{f=await offLookup(c);net=true}catch(e){}if(f)break}
+  if(!f){for(const c of vs){try{f=await usdaLookup(c);net=true}catch(e){}if(f)break}}
+  if(f){stack.pop();return foodScreen(f)}
+  if(!net)return msg('Couldn\'t reach the food databases. Check your connection and try again.');
+  msg('Barcode '+esc(code)+' isn\'t in the databases yet.<br><button class="btn" id="addProd" style="max-width:320px;margin:12px auto 0">Add this product</button><button class="btn sec" id="rescan" style="max-width:320px;margin:10px auto 0">Scan again</button>');
+  $('addProd').onclick=()=>{stack.pop();createFoodScreen(null,code)};
+  $('rescan').onclick=()=>{msg('Hold the barcode flat inside the box, about 15 cm away.');startScan()};
 }
 
 // ---------- recipes ----------
 function recipeTotal(r){return tot(r.items.map(i=>scaled(i.food,i.amt)))}
 function recipePer(r){const t=recipeTotal(r),n=r.servings||1;return {kcal:t.kcal/n,p:t.p/n,c:t.c/n,f:t.f/n}}
-function recipeFood(r){return {id:r.id,name:r.name,brand:'',unit:'serving',base:recipePer(r),src:'recipe'}}
+function recipeFood(r){const allG=r.items.length&&r.items.every(i=>i.food.unit==='g');if(allG){const t=recipeTotal(r),G=r.items.reduce((s,i)=>s+(+i.amt||0),0)||1;return {id:r.id,name:r.name,brand:'',unit:'g',base:{kcal:t.kcal*100/G,p:t.p*100/G,c:t.c*100/G,f:t.f*100/G},serv:Math.round(G/(r.servings||1)),src:'recipe'}}return {id:r.id,name:r.name,brand:'',unit:'serving',base:recipePer(r),src:'recipe'}}
 function recipeEditor(draft){
   openSheet({mode:'recipe'});
   const d=draft;
@@ -529,8 +637,9 @@ async function pull(){
   if(!data){await push();return}
   const R=data.data||{};R.days=R.days||{};R.foods=R.foods||[];R.recipes=R.recipes||[];R.recent=R.recent||[];R.goals=R.goals||S.goals;
   if(pending||!once){const L=S;S=mergeInto(R,L);S.recent=[...(L.recent||[]),...R.recent].filter((f,i,arr)=>arr.findIndex(g=>g.name===f.name&&g.brand===f.brand)===i).slice(0,40)}else S=R;
+  const mg=migrateGrams(S);
   try{localStorage.setItem('mfb',JSON.stringify(S))}catch(e){}
-  if(pending||!once)await push();else setSync('Synced');
+  if(pending||!once||mg)await push();else setSync('Synced');
   if(!$('sheet').classList.contains('open'))render();
 }
 function loginScreen(){
@@ -559,7 +668,7 @@ async function initSync(){
 
 document.addEventListener('change',async e=>{if(!e.target||e.target.id!=='impFile')return;const file=e.target.files[0];if(!file)return;
   try{const J=JSON.parse(await file.text());if(!J||!J.days)throw new Error('bad');let n=0;for(const d in J.days)for(const m in J.days[d])n+=(J.days[d][m]||[]).length;
-    mergeInto(S,J);if(J.recent){S.recent=[...(J.recent||[]),...S.recent].filter((f,i,a)=>a.findIndex(g=>g.name===f.name&&g.brand===f.brand)===i).slice(0,40)}
+    mergeInto(S,J);migrateGrams(S);if(J.recent){S.recent=[...(J.recent||[]),...S.recent].filter((f,i,a)=>a.findIndex(g=>g.name===f.name&&g.brand===f.brand)===i).slice(0,40)}
     save();render();toast('Imported '+n+' entries')}catch(err){toast('That file could not be imported')}
   e.target.value=''});
 loadS();render();initSync();
