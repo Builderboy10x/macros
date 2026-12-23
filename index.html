@@ -389,6 +389,14 @@ body .wd{font-size:11px}
 
 /* our own "selected number" look (avoids iPhone's selection drawing glitch) */
 input.pre{color:var(--blue);background:var(--soft) !important;caret-color:transparent}
+
+/* undo delete */
+.undo{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:70;transform:translateX(-50%) translateY(20px) scale(.9);opacity:0;pointer-events:none;
+ background:#1f2126;color:#fff;border:0;border-radius:24px;padding:12px 22px;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);
+ transition:opacity .2s,transform .35s cubic-bezier(.3,1.5,.5,1)}
+.undo.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
+body.indiary .undo{bottom:calc(env(safe-area-inset-bottom) + 28px)}
+.undo svg{width:18px;height:18px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -537,7 +545,7 @@ function renderDiary(){
   $('dCopy').onclick=copyFromScreen;bindDelSwipes();
   if(dEdit){
     $('eDone').onclick=()=>{dEdit=null;render()};
-    $('eDel').onclick=()=>{if(!dEdit.size)return toast('Tap items to select them');const D=day(curKey());for(const k of dEdit){const [m,id]=k.split(':');D[m]=D[m].filter(z=>z.id!==id)}const n=dEdit.size;dEdit=new Set();save();render();toast('Deleted '+n+' item'+(n>1?'s':''))};
+    $('eDel').onclick=()=>{if(!dEdit.size)return toast('Tap items to select them');const U=snapDay();const D=day(curKey());for(const k of dEdit){const [m,id]=k.split(':');D[m]=D[m].filter(z=>z.id!==id)}const n=dEdit.size;dEdit=new Set();save();render();showUndo(U)};
     $('eMove').onchange=e=>{const to=e.target.value;if(!dEdit.size){render();return toast('Tap items to select them')}const D=day(curKey());const mv=[];for(const k of dEdit){const [m,id]=k.split(':');if(m===to)continue;const x=D[m].find(z=>z.id===id);if(x){D[m]=D[m].filter(z=>z.id!==id);mv.push(x)}}D[to].push(...mv);dEdit=new Set();save();render();toast('Moved to '+MEALS.find(x=>x[0]===to)[1])};
   }
 }
@@ -819,7 +827,7 @@ function foodScreen(f,edit){
       S.recent=[{...slim(f),lastAmt:amt},...S.recent.filter(r=>!(r.name===f.name&&r.brand===f.brand))].slice(0,40);
       save();view='today';closeSheet();
     };
-    if(edit)$('delIt').onclick=()=>{const D=day(curKey());D[edit.meal]=D[edit.meal].filter(x=>x.id!==edit.e.id);save();closeSheet()};
+    if(edit)$('delIt').onclick=()=>{const U=snapDay();const D=day(curKey());D[edit.meal]=D[edit.meal].filter(x=>x.id!==edit.e.id);save();closeSheet();showUndo(U)};
   });
 }
 function slim(f){const o={id:f.id,code:f.code,name:f.name,brand:f.brand,unit:f.unit,base:f.base,serv:f.serv,src:f.src};if(f.servLabel)o.servLabel=f.servLabel;return o}
@@ -993,7 +1001,7 @@ $('view').addEventListener('click',e=>{
   const en=e.target.closest('[data-entry]');if(en){const [m,id]=en.dataset.entry.split(':');const x=day(curKey())[m].find(z=>z.id===id);if(!x)return;
     openSheet({mode:'log',meal:m});
     if(x.food){primeKb();foodScreen(x.food,{meal:m,e:x})}
-    else show('Entry',`<div class="card pad"><h3>${esc(x.name)}</h3><div class="mut">${r0(x.kcal)} kcal &middot; ${r1(x.p)} g protein &middot; ${r1(x.c)} g carbs &middot; ${r1(x.f)} g fat</div></div><button class="btn del" id="delQ">Delete entry</button>`,()=>{$('delQ').onclick=()=>{const D=day(curKey());D[m]=D[m].filter(z=>z.id!==id);save();closeSheet()}});
+    else show('Entry',`<div class="card pad"><h3>${esc(x.name)}</h3><div class="mut">${r0(x.kcal)} kcal &middot; ${r1(x.p)} g protein &middot; ${r1(x.c)} g carbs &middot; ${r1(x.f)} g fat</div></div><button class="btn del" id="delQ">Delete entry</button>`,()=>{$('delQ').onclick=()=>{const U=snapDay();const D=day(curKey());D[m]=D[m].filter(z=>z.id!==id);save();closeSheet();showUndo(U)}});
     return}
   const rc=e.target.closest('[data-recipe]');if(rc){const r=S.recipes.find(x=>x.id===rc.dataset.recipe);if(r)recipeEditor(JSON.parse(JSON.stringify(r)));return}
   const mf=e.target.closest('[data-myfood]');if(mf){const f=S.foods.find(x=>x.id===mf.dataset.myfood);if(f){openSheet({mode:'edit'});createFoodScreen(f)}return}
@@ -1298,7 +1306,7 @@ function bindDelSwipes(){
 }
 function delEntry(k,row){
   const [m,id]=k.split(':');const D=day(curKey());const x=D[m].find(z=>z.id===id);if(!x)return;
-  const done=()=>{D[m]=D[m].filter(z=>z.id!==id);save();render();toast('Deleted '+x.name)};
+  const U=snapDay();const done=()=>{D[m]=D[m].filter(z=>z.id!==id);save();render();showUndo(U)};
   if(RM||!row)return done();
   row.style.height=row.offsetHeight+'px';row.querySelector('.dent').style.transform='translateX(-110%)';row.classList.add('gone');
   requestAnimationFrame(()=>{row.style.height='0px';row.style.paddingTop=row.style.paddingBottom='0'});setTimeout(done,300);
@@ -1317,6 +1325,18 @@ function preSel(a){
   a.addEventListener('beforeinput',bi);a.addEventListener('pointerdown',pd);
   // preset chips also clear the highlight
   a.addEventListener('change',end,{once:true});
+}
+
+// ---------- undo delete (2 seconds) ----------
+function snapDay(){const k=curKey();return {k,d:JSON.parse(JSON.stringify(day(k)))}}
+let undoT=null;
+function showUndo(U){
+  let b=$('undoBtn');if(!b){b=document.createElement('button');b.id='undoBtn';b.className='undo';
+    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg>Undo delete';document.body.appendChild(b)}
+  const t=$('toast');if(t)t.classList.remove('on');
+  clearTimeout(undoT);b.classList.add('on');
+  b.onclick=()=>{clearTimeout(undoT);b.classList.remove('on');S.days[U.k]=U.d;save();render();toast('Restored')};
+  undoT=setTimeout(()=>b.classList.remove('on'),2000);
 }
 async function initSync(){
   if(!window.supabase){setSync('Sync unavailable offline');return}
@@ -1463,7 +1483,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223142612';
+const APP_V='20261223142704';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
