@@ -365,10 +365,18 @@ body .macros .v b{font-size:17px}
 body .macros .of{font-size:13px;color:var(--mut)}
 body .sech h2{font-size:19px;font-weight:700}
 body .sech .link{font-size:15px;font-weight:700}
-body .mcard .nm{font-size:17px;font-weight:400}
+body .mcard .nm{font-size:17px;font-weight:600}
 body .mcard .sub{font-size:15px;line-height:1.35}
 body .mcard .pill{font-size:14px;font-weight:700;min-height:28px;padding:4px 15px}
 body .wd{font-size:11px}
+
+.mcard.hasw{flex-direction:column;align-items:stretch}
+.mcard .mtop{display:flex;align-items:center;gap:inherit;width:100%}
+.mcard:not(.hasw) .mtop{display:contents}
+.swr{position:relative;margin:14px 0 -4px;border-top:1px solid #d9dadf;overflow:hidden;border-radius:0 0 12px 12px}
+.swbg{position:absolute;inset:0;background:#34c759;color:#fff;font-weight:700;display:flex;align-items:center;padding-left:16px;font-size:16px;opacity:0;transition:opacity .2s}
+.swfg{position:relative;background:var(--card);padding:12px 0 2px;display:flex;flex-direction:column;gap:2px;touch-action:pan-y;transition:transform .3s cubic-bezier(.3,1.2,.5,1)}
+.swfg b{font-size:15px;font-weight:700}.swfg span{font-size:14.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -477,8 +485,11 @@ function renderToday(){
   $('view').innerHTML=calCard(t)+`<div class="card pad">${macroBars(t)}</div>
   <div class="sech"><h2>Meals</h2><button class="link" data-go="diary">View diary</button></div>`+
   MEALS.map(([m,n])=>{const L=d[m],mt=tot(L);
-    return `<div class="card mcard"><span class="ic">${ICONS[m]}</span><button class="body" data-go="diary"><div class="nm">${n}</div>${L.length?`<div class="sub">${esc(L[0].name)}${L.length>1?` and ${L.length-1} more`:''}<br>${fmt(mt.kcal)} cal</div>`:''}</button>
-    <span class="acts"><button class="dots" data-go="diary" aria-label="Open ${n}">&bull;&bull;&bull;</button><button class="pill" data-addmeal="${m}">Log</button></span></div>`}).join('');
+    const Y=yday()[m]||[];
+    const sw=!L.length&&Y.length?`<div class="swr" data-swipe="${m}"><div class="swbg">&#10003; Logged</div><div class="swfg"><b>Swipe right to log yesterday's meal again</b><span>${esc(Y[0].name)}${Y.length>1?` and ${Y.length-1} more`:''}</span></div></div>`:'';
+    return `<div class="card mcard${sw?' hasw':''}"><div class="mtop"><span class="ic">${ICONS[m]}</span><button class="body" data-go="diary"><div class="nm">${n}</div>${L.length?`<div class="sub">${esc(L[0].name)}${L.length>1?` and ${L.length-1} more`:''}<br>${fmt(mt.kcal)} cal</div>`:''}</button>
+    <span class="acts"><button class="dots" data-go="diary" aria-label="Open ${n}">&bull;&bull;&bull;</button><button class="pill" data-addmeal="${m}">Log</button></span></div>${sw}</div>`}).join('');
+  bindSwipes();
 }
 let dEdit=null; // Set of "m:id" when editing
 const SHIELD='<svg viewBox="0 0 24 24"><path fill="#4cc472" d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/><path d="M8 12l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.4"/></svg>';
@@ -1133,7 +1144,7 @@ function voiceOverlay(meal){
   let text='',finished=false;
   const say=$('vSay'),state=$('vState'),bars=$('vBars');
   const close=()=>{finished=true;try{if(vRec){vRec.onend=null;vRec.abort()}}catch(e){}vRec=null;ov.remove()};
-  const finish=()=>{if(finished)return;finished=true;try{if(vRec){vRec.onend=null;vRec.stop()}}catch(e){}vRec=null;
+  const finish=()=>{if(finished)return;finished=true;try{if(vRec){vRec.onend=null;vRec.onresult=null;vRec.abort()}}catch(e){}vRec=null;
     const t=text.trim();if(!t){ov.remove();toast('Didn\u2019t hear anything, try again');return}
     bars.classList.add('idle');state.textContent='Working it out\u2026';$('vDone').disabled=true;runAI({text:t},meal,t,ov)};
   $('vX').onclick=close;ov.addEventListener('click',e=>{if(e.target===ov)close()});
@@ -1217,6 +1228,31 @@ function bulkImportScreen(d){
     }catch(x){setRight(true);toast('Couldn\u2019t reach the server, try again')}
   }}});
 }
+
+// ---------- swipe right to log yesterday's meal again ----------
+function yday(){const d=new Date(cur);d.setDate(d.getDate()-1);return S.days[key(d)]||{}}
+function bindSwipes(){
+  document.querySelectorAll('[data-swipe]').forEach(row=>{
+    const fg=row.querySelector('.swfg'),bg=row.querySelector('.swbg'),m=row.dataset.swipe;let x0=null,y0=0,dx=0,lock=null;
+    const W=()=>row.offsetWidth;
+    row.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;lock=null;fg.style.transition='none'},{passive:true});
+    row.addEventListener('touchmove',e=>{if(x0==null)return;const mx=e.touches[0].clientX-x0,my=e.touches[0].clientY-y0;
+      if(lock==null&&(Math.abs(mx)>8||Math.abs(my)>8))lock=Math.abs(mx)>Math.abs(my)?'x':'y';
+      if(lock!=='x')return;e.preventDefault();dx=Math.max(0,mx);fg.style.transform=`translateX(${dx}px)`;bg.style.opacity=Math.min(1,dx/(W()*.4))},{passive:false});
+    const end=()=>{if(x0==null)return;x0=null;fg.style.transition='';
+      if(lock==='x'&&dx>W()*.4){fg.style.transform=`translateX(${W()}px)`;bg.style.opacity=1;setTimeout(()=>logYesterday(m),260)}
+      else{fg.style.transform='';bg.style.opacity=0}};
+    row.addEventListener('touchend',end);row.addEventListener('touchcancel',end);
+    // desktop: drag with the mouse too
+    row.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;x0=e.clientX;y0=e.clientY;dx=0;lock='x';fg.style.transition='none';
+      const mv=ev=>{dx=Math.max(0,ev.clientX-x0);fg.style.transform=`translateX(${dx}px)`;bg.style.opacity=Math.min(1,dx/(W()*.4))};
+      const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);end()};
+      addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+  });
+}
+function logYesterday(m){const Y=yday()[m]||[];if(!Y.length)return;const D=day(curKey());
+  for(const e of Y)D[m].push({...JSON.parse(JSON.stringify(e)),id:uid()});save();render();
+  toast(fmt(tot(Y).kcal)+' cal added to '+MEALS.find(x=>x[0]===m)[1])}
 async function initSync(){
   if(!window.supabase){setSync('Sync unavailable offline');return}
   sbc=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -1362,7 +1398,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223140849';
+const APP_V='20261223141723';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}

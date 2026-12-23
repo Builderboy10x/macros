@@ -47,7 +47,8 @@ Rules:
 - If they say the numbers themselves (e.g. "label says 350 calories, 20 protein" for the whole portion), convert those to per 100 g using the grams and set source "said".
 - For UK supermarket/brand products (M&S, Tesco, Waitrose, Sainsbury's, Lidl, Pret...) use your best knowledge of that product's label; otherwise use standard food composition values. Set source "estimate".
 - Check calories roughly equal protein*4 + carbs*4 + fat*9 (alcohol excepted). If the person's own numbers are impossible, keep their numbers but explain in warning.
-- Never invent extra foods.`;
+- Never invent extra foods.
+- Always answer by calling the log_foods tool, never with plain text.`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -75,7 +76,7 @@ Deno.serve(async (req) => {
         max_tokens: 2000,
         system: SYSTEM,
         tools: [tool],
-        tool_choice: { type: "tool", name: "log_foods" },
+        tool_choice: { type: "auto" },
         messages: [{ role: "user", content: hasImg ? [
           { type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } },
           { type: "text", text: `My known foods:\n${knownTxt || "(none)"}\n\nThis is a photo of what I ate. Identify each food and estimate its weight in grams from the portion size (use plate/cutlery for scale). Read any visible packaging or label. Mark everything source "estimate" unless it is a known food.${text ? "\nExtra details: " + text : ""}` },
@@ -85,8 +86,12 @@ Deno.serve(async (req) => {
     const j = await r.json();
     if (!r.ok) return json({ error: j?.error?.message || "The AI service returned an error." }, 502);
     const t = (j.content || []).find((c: any) => c.type === "tool_use");
-    if (!t) return json({ error: "Couldn't understand that, try again." }, 502);
-    return json(t.input);
+    if (t) return json(t.input);
+    // fallback: model answered in text, try to read JSON from it
+    const txt = (j.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
+    const m = txt.match(/\{[\s\S]*\}/);
+    if (m) { try { const o = JSON.parse(m[0]); if (Array.isArray(o.items)) return json({ meal: "", warning: "", ...o }); } catch (_) { /* ignore */ } }
+    return json({ error: "Couldn't understand that, try again." }, 502);
   } catch (e) {
     return json({ error: String(e) }, 500);
   }
