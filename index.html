@@ -416,6 +416,20 @@ body .navpill svg.tic{width:26px;height:26px;overflow:visible}
 .tic g.f rect{transform-box:fill-box;transform-origin:bottom;transform:scaleY(0);transition:transform .45s cubic-bezier(.22,1.2,.36,1)}
 .navpill button.on .tic g.f rect{transform:scaleY(1)}
 .navpill button.on .tic g.f .b1{transition-delay:.07s}.navpill button.on .tic g.f .b2{transition-delay:.14s}
+
+/* ---------- iPhone-style page slides ---------- */
+.snapL{position:fixed;inset:0;overflow:hidden;pointer-events:none;will-change:transform}
+.snapL .in{position:absolute;left:0;right:0;top:0}
+body.xfer{overflow-x:hidden}
+body.xfer #view,body.xfer #top{will-change:transform}
+@keyframes pgInR{from{transform:translateX(100%)}to{transform:none}}
+@keyframes pgOutL{from{transform:none;filter:none}to{transform:translateX(-28%);filter:brightness(.93)}}
+@keyframes pgOutR{from{transform:none}to{transform:translateX(100%)}}
+@keyframes pgInL{from{transform:translateX(-28%);filter:brightness(.93)}to{transform:none;filter:none}}
+@keyframes dayOutL{from{transform:none}to{transform:translateX(-100%)}}
+@keyframes dayOutR{from{transform:none}to{transform:translateX(100%)}}
+@keyframes dayInL{from{transform:translateX(-100%)}to{transform:none}}
+.pg-shadow{box-shadow:-10px 0 30px rgba(0,0,0,.10)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -1002,10 +1016,10 @@ function recipeEditor(draft){
 }
 
 // ---------- events ----------
-$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;render();scrollTo(0,0)};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v!==view)haptic();view=b.dataset.v;render();scrollTo(0,0)};
 const autoMeal=()=>{const h=new Date().getHours();return h<11?'b':h<15?'l':h<21?'d':'s'};
 function fabToggle(on){const m=$('fabMenu');on=on==null?!m.classList.contains('on'):on;m.classList.toggle('on',on);$('fab').classList.toggle('x',on)}
-$('fab').onclick=()=>openAdd(autoMeal());
+$('fab').onclick=()=>{haptic();openAdd(autoMeal())};
 $('fabMenu').onclick=e=>{const b=e.target.closest('[data-fa]');fabToggle(false);if(!b)return;const a=b.dataset.fa;
   if(a==='food')openAdd(autoMeal());else if(a==='scan'){openSheet({mode:'log',meal:autoMeal()});scanScreen()}else if(a==='weight')weightScreen();else if(a==='voice')voiceScreen(autoMeal());else if(a==='quick'){openSheet({mode:'log',meal:autoMeal()});quickScreen()}};
 $('profBtn').onclick=()=>{view='settings';render();scrollTo(0,0)};
@@ -1294,7 +1308,7 @@ function bindSwipes(){
       addEventListener('pointermove',mv);addEventListener('pointerup',up)});
   });
 }
-function logYesterday(m){const Y=yday()[m]||[];if(!Y.length)return;const D=day(curKey());
+function logYesterday(m){haptic();const Y=yday()[m]||[];if(!Y.length)return;const D=day(curKey());
   for(const e of Y)D[m].push({...JSON.parse(JSON.stringify(e)),id:uid()});save();render();
   toast(fmt(tot(Y).kcal)+' cal added to '+MEALS.find(x=>x[0]===m)[1])}
 
@@ -1327,7 +1341,7 @@ function bindDelSwipes(){
     fg.addEventListener('click',e=>{if(row.classList.contains('open')){e.stopPropagation();e.preventDefault();row.classList.remove('open');set(0)}},{capture:true});
   });
 }
-function delEntry(k,row){
+function delEntry(k,row){haptic();
   const [m,id]=k.split(':');const D=day(curKey());const x=D[m].find(z=>z.id===id);if(!x)return;
   const U=snapDay();const done=()=>{D[m]=D[m].filter(z=>z.id!==id);save();render();showUndo(U)};
   if(RM||!row)return done();
@@ -1358,7 +1372,7 @@ function showUndo(U){
     b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg>Undo delete';document.body.appendChild(b)}
   const t=$('toast');if(t)t.classList.remove('on');
   clearTimeout(undoT);b.classList.add('on');
-  b.onclick=()=>{clearTimeout(undoT);b.classList.remove('on');S.days[U.k]=U.d;save();render();toast('Restored')};
+  b.onclick=()=>{haptic();clearTimeout(undoT);b.classList.remove('on');S.days[U.k]=U.d;save();render();toast('Restored')};
   undoT=setTimeout(()=>b.classList.remove('on'),2000);
 }
 
@@ -1427,6 +1441,39 @@ document.addEventListener('change',async e=>{if(!e.target||e.target.id!=='impFil
     save();render();toast('Imported '+n+' entries')}catch(err){toast('That file could not be imported')}
   e.target.value=''});
 
+
+// ---------- page slides (push / pop / change day) ----------
+let mKind=null;
+function pageSnap(kind){
+  const L=document.createElement('div');L.className='snapL';
+  const bg=getComputedStyle(document.body);L.style.background=kind==='push'||kind==='pop'?bg.background||bg.backgroundColor:'transparent';
+  const inn=document.createElement('div');inn.className='in';inn.style.transform=`translateY(${-scrollY}px)`;
+  const day=kind==='next'||kind==='prev';
+  const add=el=>{if(!el||el.style.display==='none')return;const c=el.cloneNode(true);c.removeAttribute('id');c.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+    if(day)c.querySelectorAll('.dhead').forEach(x=>x.style.visibility='hidden');inn.appendChild(c)};
+  if(!day)add($('top'));else if($('top').style.display!=='none'){const sp=document.createElement('div');sp.style.height=$('top').offsetHeight+'px';sp.style.visibility='hidden';inn.appendChild(sp)}
+  add($('view'));L.appendChild(inn);
+  L.style.zIndex=kind==='pop'?7:4;document.body.appendChild(L);return L;
+}
+function pageSlide(L,kind){
+  const D=kind==='next'||kind==='prev'?320:380,E='cubic-bezier(.32,.72,0,1)';
+  const live=[$('top'),$('view')].filter(e=>e&&e.style.display!=='none');
+  let targets=live;
+  if(kind==='next'||kind==='prev'){targets=[...$('view').children].filter(c=>!c.classList.contains('dhead'))}
+  document.body.classList.add('xfer');
+  const a=(el,name,extra)=>{el.style.animation=`${name} ${D}ms ${E} both`;if(extra)el.classList.add(extra)};
+  if(kind==='push'){a(L,'pgOutL');targets.forEach(t=>{t.style.position='relative';t.style.zIndex=5;t.style.background='var(--bg)';t.style.minHeight='100vh';a(t,'pgInR','pg-shadow')})}
+  else if(kind==='pop'){a(L,'pgOutR','pg-shadow');targets.forEach(t=>a(t,'pgInL'))}
+  else if(kind==='next'){a(L,'dayOutL');targets.forEach(t=>a(t,'pgInR'))}
+  else {a(L,'dayOutR');targets.forEach(t=>a(t,'dayInL'))}
+  setTimeout(()=>{L.remove();document.body.classList.remove('xfer');[...live,...targets].forEach(t=>{t.style.animation='';t.style.position='';t.style.zIndex='';t.style.background='';t.style.minHeight='';t.classList.remove('pg-shadow')})},D+40);
+}
+// ---------- haptic tick (iPhone: system switch haptic; Android: vibrate) ----------
+function haptic(){
+  try{if(navigator.vibrate&&!/iP(hone|ad)/.test(navigator.userAgent)){navigator.vibrate(10);return}}catch(e){}
+  try{const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';
+    const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;l.appendChild(i);document.body.appendChild(l);l.click();setTimeout(()=>l.remove(),50)}catch(e){}
+}
 // ---------- motion ----------
 const RM=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})();
 const NUMSEL='.calrow b,.macros .v b,.ring b,.dmac b,.dmac .pc,.dmeal .mh b,.dmeal .mm span,.prow span:last-child,.dent .k';
@@ -1457,7 +1504,8 @@ function mPlay(prev){
   const tabChange=prev&&prev.view!==view,dayChange=prev&&!tabChange&&prev.key!==now.key;
   // page transition
   if(tabChange){V.classList.remove('mvt','vpush','vpop');void V.offsetWidth;
-    if(view==='diary'||view==='settings')V.classList.add('vpush');
+    if(mKind){}
+    else if(view==='diary'||view==='settings')V.classList.add('vpush');
     else if(prev.view==='diary'||prev.view==='settings')V.classList.add('vpop');
     else{V.style.setProperty('--dx',(view==='progress'?18:-18)+'px');V.style.setProperty('--dy','0px');V.classList.add('mvt')}}
   // bars fill
@@ -1477,8 +1525,8 @@ function mPlay(prev){
       e.style.strokeDasharray=rTo[i][0].replace(/ /g,'px ')+'px';e.style.strokeDashoffset=rTo[i][1]+'px'});
   });
   if(prev&&!tabChange){
-    const els=[...V.querySelectorAll(NUMSEL)];els.forEach((e,i)=>digits(e,prev.nums[i]));
-    if(dayChange)V.querySelectorAll('.mcard .sub,.dent .nm,.dent .sb').forEach(e=>e.classList.add('soft'));
+    const els=[...V.querySelectorAll(NUMSEL)];if(!(dayChange&&mKind))els.forEach((e,i)=>digits(e,prev.nums[i]));
+    if(dayChange&&!mKind)V.querySelectorAll('.mcard .sub,.dent .nm,.dent .sb').forEach(e=>e.classList.add('soft'));
     if(!dayChange)now.cnt.forEach((n,i)=>{if(n>prev.cnt[i]){const c=V.querySelectorAll('.mcard,.dmeal')[i];if(c){c.classList.add('bump');setTimeout(()=>c.classList.remove('bump'),700)}}});
   }
   if(dayChange){const w=document.querySelector('.wd.sel');if(w)w.classList.add('anim')}
@@ -1486,7 +1534,15 @@ function mPlay(prev){
 }
 if(!RM){
   const _r=render;
-  render=function(){const prev=mPrev||null;_r();try{mPlay(prev)}catch(e){};mPrev=mSnap()};
+  render=function(){const prev=mPrev||null;
+    const stk=v=>v==='diary'||v==='settings',pv=prev&&prev.view,pk=prev&&prev.key,nk=curKey();
+    let kind=null;
+    if(pv&&pv!==view&&stk(view)&&!stk(pv))kind='push';
+    else if(pv&&pv!==view&&stk(pv)&&!stk(view))kind='pop';
+    else if(pv&&pv===view&&pk!==nk&&(view==='diary'||view==='today'))kind=nk>pk?'next':'prev';
+    let snap=null;try{if(kind&&!document.querySelector('#sheet.open'))snap=pageSnap(kind)}catch(e){}
+    mKind=snap?kind:null;_r();try{mPlay(prev)}catch(e){};mPrev=mSnap();
+    if(snap)try{pageSlide(snap,kind)}catch(e){snap.remove()}};
 }else{const _r=render;render=function(){_r();glassTo(false)}}
 addEventListener('resize',()=>glassTo(false));
 // swipe the week strip to change week
@@ -1557,7 +1613,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223143217';
+const APP_V='20261223143953';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
