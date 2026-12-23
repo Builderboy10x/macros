@@ -247,7 +247,7 @@ button:active{transform:scale(.95)}
  opacity:0;transform:translateY(18px) scale(.85);transition:opacity .2s,transform .35s cubic-bezier(.3,1.4,.5,1)}
 .fmi button span{width:32px;height:32px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:17px}
 .fabmenu.on .fmi button{opacity:1;transform:none}
-.fabmenu.on .fmi button:nth-child(3){transition-delay:.03s}.fabmenu.on .fmi button:nth-child(2){transition-delay:.06s}.fabmenu.on .fmi button:nth-child(1){transition-delay:.09s}
+.fabmenu.on .fmi button:nth-child(3){transition-delay:.03s}.fabmenu.on .fmi button:nth-child(2){transition-delay:.06s}.fabmenu.on .fmi button:nth-child(1){transition-delay:.12s}.fabmenu.on .fmi button:nth-child(4){transition-delay:0s}
 .nav{z-index:9}
 .wbig{display:flex;justify-content:space-between;align-items:flex-end;margin:8px 0 14px}
 .wbig b{font-size:30px;letter-spacing:-.5px}.wbig .chg{font-size:15px;font-weight:600}
@@ -260,6 +260,25 @@ button:active{transform:scale(.95)}
 .wlist .row{display:flex;justify-content:space-between;align-items:center;width:100%}
 .wstat{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 .wstat b{display:block;font-size:17px}.wstat span{font-size:13px;color:var(--mut)}
+
+/* ---------- voice log ---------- */
+.mic{width:84px;height:84px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:34px;display:grid;place-items:center;margin:18px auto 10px;box-shadow:0 8px 24px rgba(37,99,235,.35)}
+.mic.on{background:var(--red);animation:micp 1.2s ease-in-out infinite}
+@keyframes micp{0%,100%{box-shadow:0 0 0 0 rgba(212,55,44,.45)}50%{box-shadow:0 0 0 16px rgba(212,55,44,0)}}
+#vText{width:100%;min-height:110px;border:0;background:transparent;font:inherit;font-size:17px;resize:vertical;padding:14px 16px;color:var(--ink)}
+.vi{display:flex;gap:10px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+.vi:first-child{border-top:0}
+.vi .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--blue);background:var(--blue);color:#fff;display:grid;place-items:center;flex:none}
+.vi.off .ck{background:none;border-color:#9aa0aa;color:transparent}.vi.off .vm{opacity:.45}
+.vi .ck svg{width:12px;height:12px}
+.vi .vm{flex:1;min-width:0}.vi .nm{font-size:16px;font-weight:600}.vi .sb{font-size:13.5px;color:var(--mut);margin-top:2px}
+.vi input{width:74px;text-align:right;font-size:17px;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--bg)}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.tag.known{background:#e3f6ea;color:#1d7a46}.tag.said{background:#e8f0fd;color:var(--blue)}.tag.estimate{background:#fdf1df;color:#a8641b}
+.vwarn{background:#fdf1df;color:#7a4a12;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14.5px}
+.vload{text-align:center;padding:40px 0;color:var(--mut)}
+.spinr{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--blue);animation:spin .8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -275,6 +294,7 @@ button:active{transform:scale(.95)}
   <button data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 20V12M12 20V5M19 20v-9M3 20h18"/></svg>Progress</button>
 </div><button class="fab" id="fab" aria-label="Add food">+</button></div>
 <div class="fabmenu" id="fabMenu"><div class="fmi">
+<button data-fa="voice"><span>&#127908;</span>Voice log</button>
 <button data-fa="weight"><span>&#9878;</span>Weight</button>
 <button data-fa="quick"><span>&#9889;</span>Quick add</button>
 <button data-fa="scan"><span>&#9783;</span>Barcode scan</button>
@@ -800,7 +820,7 @@ const autoMeal=()=>{const h=new Date().getHours();return h<11?'b':h<15?'l':h<21?
 function fabToggle(on){const m=$('fabMenu');on=on==null?!m.classList.contains('on'):on;m.classList.toggle('on',on);$('fab').classList.toggle('x',on)}
 $('fab').onclick=()=>fabToggle();
 $('fabMenu').onclick=e=>{const b=e.target.closest('[data-fa]');fabToggle(false);if(!b)return;const a=b.dataset.fa;
-  if(a==='food')openAdd(autoMeal());else if(a==='scan'){openSheet({mode:'log',meal:autoMeal()});scanScreen()}else if(a==='weight')weightScreen();else if(a==='quick'){openSheet({mode:'log',meal:autoMeal()});quickScreen()}};
+  if(a==='food')openAdd(autoMeal());else if(a==='scan'){openSheet({mode:'log',meal:autoMeal()});scanScreen()}else if(a==='weight')weightScreen();else if(a==='voice')voiceScreen(autoMeal());else if(a==='quick'){openSheet({mode:'log',meal:autoMeal()});quickScreen()}};
 $('profBtn').onclick=()=>{view='settings';render();scrollTo(0,0)};
 $('datePick').onchange=e=>{const v=e.target.value;if(v){const [y,m,d]=v.split('-').map(Number);cur=new Date(y,m-1,d);render()}};
 $('week').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const [y,m,d]=b.dataset.day.split('-').map(Number);cur=new Date(y,m-1,d);render()};
@@ -895,6 +915,72 @@ function newPasswordScreen(){
       if(a.length<8)return m('Use at least 8 characters.');if(a!==b)return m('The two passwords don\u2019t match.');
       m('Saving\u2026');const {error}=await sbc.auth.updateUser({password:a});if(error)return m(error.message);
       closeSheet();toast('Password changed');pull()};
+  });
+}
+
+// ---------- voice / text AI logging ----------
+let rec=null;
+function knownFoods(){const seen=new Set(),out=[];
+  for(const f of [...(S.recent||[]),...(S.foods||[])]){if(!f||f.unit!=='g'||!f.base)continue;const k=(f.name+'|'+(f.brand||'')).toLowerCase();if(seen.has(k))continue;seen.add(k);
+    out.push({id:f.id||k,name:f.name,brand:f.brand||'',kcal:Math.round(f.base.kcal),p:r1(f.base.p),c:r1(f.base.c),f:r1(f.base.f)});if(out.length>=120)break}
+  return out}
+function voiceScreen(meal){
+  openSheet({mode:'voice',meal});
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  show('Voice log',`<div class="mut" style="padding:0 4px;text-align:center">Say what you ate and how much, e.g. "M&amp;S Norwegian wild cod, raw, 500 grams, and a small avocado".</div>
+  <button class="mic" id="vMic" aria-label="Start talking">&#127908;</button>
+  <div class="mut" id="vHint" style="text-align:center;margin-bottom:12px">${SR?'Tap the mic and talk':'Tap the box, then the mic on your keyboard'}</div>
+  <div class="card"><textarea id="vText" placeholder="Or type it here"></textarea></div>
+  <div class="card"><div class="field"><label for="mealSel">Meal</label>${mealSelect(meal)}</div></div>
+  <button class="btn" id="vGo">Work it out</button>`,()=>{
+    const ta=$('vText'),hint=$('vHint'),mic=$('vMic');
+    const stop=()=>{try{rec&&rec.stop()}catch(e){}rec=null;mic.classList.remove('on')};
+    mic.onclick=()=>{
+      if(!SR){ta.focus();return}
+      if(rec){stop();return}
+      rec=new SR();rec.lang='en-GB';rec.interimResults=true;rec.continuous=true;
+      const base=ta.value?ta.value.trim()+' ':'';
+      rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;ta.value=base+t};
+      rec.onerror=e=>{hint.textContent=e.error==='not-allowed'?'Microphone blocked. Use the mic on your keyboard instead.':'Didn\u2019t catch that, try again.';stop()};
+      rec.onend=()=>{mic.classList.remove('on');rec=null;hint.textContent=ta.value?'Tap \u201cWork it out\u201d, or the mic to add more':'Tap the mic and talk'};
+      try{rec.start();mic.classList.add('on');hint.textContent='Listening\u2026 tap again when done'}catch(e){ta.focus()}
+    };
+    $('vGo').onclick=async()=>{stop();const text=ta.value.trim();if(!text)return ta.focus();const m=$('mealSel').value;
+      if(!sbc||!user){toast('Sign in first to use voice logging');return}
+      show('Working it out',`<div class="vload"><div class="spinr"></div>Looking up your food\u2026</div>`,()=>{});
+      try{const {data,error}=await sbc.functions.invoke('food-ai',{body:{text,known:knownFoods()}});
+        let err=error?(error.context&&error.context.json?(await error.context.json().catch(()=>({}))).error:null)||error.message:data&&data.error;
+        if(err){stack.pop();sDir='bwd';paint();toast(err);return}
+        stack.pop();voiceResults(data,data.meal||m,text);
+      }catch(e){stack.pop();sDir='bwd';paint();toast('Couldn\u2019t reach the server, try again')}
+    };
+  });
+}
+function voiceResults(R,meal,text){
+  const items=(R.items||[]).map(it=>({...it,on:true,grams:Math.max(1,Math.round(+it.grams||100))}));
+  const kn=new Map(knownFoods().map(f=>[String(f.id),f]));
+  const tagName={known:'Your food',said:'Your numbers',estimate:'Estimate'};
+  const tot=()=>items.filter(i=>i.on).reduce((a,i)=>{const m=i.grams/100;a.k+=i.kcal*m;a.p+=i.protein*m;a.c+=i.carbs*m;a.f+=i.fat*m;return a},{k:0,p:0,c:0,f:0});
+  show('Check and add',`${R.warning?`<div class="vwarn">&#9888;&#65039; ${esc(R.warning)}</div>`:''}
+  <div class="card">${items.length?items.map((it,i)=>`<div class="vi" data-vi="${i}"><button class="ck" data-vt="${i}" aria-label="Include">${CHECK}</button>
+    <div class="vm"><div class="nm">${esc(it.name)}<span class="tag ${it.source}">${tagName[it.source]||'Estimate'}</span></div>
+    <div class="sb">${esc(it.brand?it.brand+' \u2022 ':'')}<span data-vk="${i}">${r0(it.kcal*it.grams/100)}</span> cal \u2022 ${r0(it.kcal)} cal/100 g${it.note?' \u2022 '+esc(it.note):''}</div></div>
+    <input inputmode="decimal" data-vg="${i}" value="${it.grams}" aria-label="Grams"><span class="mut">g</span></div>`).join(''):'<div class="empty">No foods found. Go back and try describing it differently.</div>'}</div>
+  <div class="card big4" id="vTot"></div>
+  <div class="card"><div class="field"><label for="mealSel">Meal</label>${mealSelect(meal)}</div></div>
+  ${items.length?'<button class="btn" id="vAdd">Add to diary</button>':''}
+  <div class="mut" style="padding:6px 4px;font-size:13px">Heard: \u201c${esc(text)}\u201d</div>`,()=>{
+    const paintTot=()=>{const t=tot();$('vTot').innerHTML=`<div><b>${r0(t.k)}</b><span class="mut">kcal</span></div><div><b>${r1(t.c)}</b><span class="mut">carbs</span></div><div><b>${r1(t.f)}</b><span class="mut">fat</span></div><div><b>${r1(t.p)}</b><span class="mut">protein</span></div>`};
+    paintTot();
+    $('sbody').querySelectorAll('[data-vg]').forEach(inp=>inp.oninput=()=>{const i=+inp.dataset.vg,g=parseFloat(inp.value.replace(',','.'));if(g>0){items[i].grams=g;$('sbody').querySelector(`[data-vk="${i}"]`).textContent=r0(items[i].kcal*g/100);paintTot()}});
+    $('sbody').querySelectorAll('[data-vt]').forEach(b=>b.onclick=()=>{const i=+b.dataset.vt;items[i].on=!items[i].on;b.closest('.vi').classList.toggle('off',!items[i].on);paintTot()});
+    if(items.length)$('vAdd').onclick=()=>{const m=$('mealSel').value,D=day(curKey());let n=0,k=0;
+      for(const it of items){if(!it.on)continue;
+        const kf=it.known_id&&kn.get(String(it.known_id));
+        const f={id:kf?kf.id:'ai'+uid(),name:it.name,brand:it.brand||'',unit:'g',base:{kcal:+it.kcal||0,p:+it.protein||0,c:+it.carbs||0,f:+it.fat||0},serv:it.grams,src:kf?'my':'ai'};
+        const v=scaled(f,it.grams);D[m].push({id:uid(),name:f.name,brand:f.brand,qty:r0(it.grams)+' g',amt:it.grams,food:slim(f),...v});
+        setLast(f,it.grams);S.recent=[{...slim(f),lastAmt:it.grams},...S.recent.filter(r=>!(r.name===f.name&&r.brand===f.brand))].slice(0,40);n++;k+=v.kcal}
+      save();closeSheet();toast(r0(k)+' cal added to '+MEALS.find(x=>x[0]===m)[1]+(n>1?' ('+n+' items)':''))};
   });
 }
 async function initSync(){
@@ -1041,7 +1127,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223112205';
+const APP_V='20261223134149';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
