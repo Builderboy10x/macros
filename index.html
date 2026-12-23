@@ -386,6 +386,9 @@ body .wd{font-size:11px}
 .dsw .ddel svg{width:24px;height:24px}
 .dsw.open .ddel,.dsw.drag .ddel{opacity:1;transform:none}
 .dsw.gone{opacity:0}
+
+/* our own "selected number" look (avoids iPhone's selection drawing glitch) */
+input.pre{color:var(--blue);background:var(--soft) !important;caret-color:transparent}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -802,8 +805,8 @@ function foodScreen(f,edit){
   <button class="btn" id="addIt">${edit?'Save':ing?'Add to recipe':'Add'}</button>
   ${edit?'<button class="btn del" id="delIt">Delete entry</button>':''}`,()=>{
     const upd=()=>{const v=scaled(f,+$('amt').value||0);$('calc').innerHTML=`<div><b>${r0(v.kcal)}</b><span class="mut">kcal</span></div><div><b>${r1(v.c)}</b><span class="mut">carbs</span></div><div><b>${r1(v.f)}</b><span class="mut">fat</span></div><div><b>${r1(v.p)}</b><span class="mut">protein</span></div>`};
-    $('amt').oninput=upd;upd();const fa=()=>{try{const a=$('amt');if(!a)return;a.focus({preventScroll:true});a.setSelectionRange(0,a.value.length)}catch(e){}};fa();setTimeout(fa,60);
-    document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{$('amt').value=b.dataset.g;upd()});
+    $('amt').oninput=upd;upd();const fa=()=>{try{const a=$('amt');if(!a)return;a.focus({preventScroll:true});preSel(a)}catch(e){}};fa();setTimeout(fa,60);
+    document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const a=$('amt');a.classList.remove('pre');a.value=b.dataset.g;upd()});
     $('addIt').onclick=()=>{
       const amt=+$('amt').value||0;if(!amt)return;
       if(ing){ctx.draft.items.push({food:slim(f),amt});const d=ctx.draft;closeSheet();recipeEditor(d);return}
@@ -1300,6 +1303,21 @@ function delEntry(k,row){
   row.style.height=row.offsetHeight+'px';row.querySelector('.dent').style.transform='translateX(-110%)';row.classList.add('gone');
   requestAnimationFrame(()=>{row.style.height='0px';row.style.paddingTop=row.style.paddingBottom='0'});setTimeout(done,300);
 }
+
+// first key replaces the pre-filled number, tapping the box lets you edit it
+function preSel(a){
+  if(!a||a.dataset.pre==='1'||!a.value){return}
+  a.dataset.pre='1';a.classList.add('pre');
+  const end=()=>{a.classList.remove('pre');a.dataset.pre='0';a.removeEventListener('beforeinput',bi);a.removeEventListener('pointerdown',pd)};
+  const bi=e=>{if(!a.classList.contains('pre'))return;
+    if(e.inputType&&e.inputType.startsWith('insert')){a.value=''}            // typing a digit starts fresh
+    else if(e.inputType&&e.inputType.startsWith('delete')){e.preventDefault();a.value='';a.dispatchEvent(new Event('input',{bubbles:true}))}
+    end()};
+  const pd=()=>{end();setTimeout(()=>{try{const n=a.value.length;a.setSelectionRange(n,n)}catch(x){}},0)};
+  a.addEventListener('beforeinput',bi);a.addEventListener('pointerdown',pd);
+  // preset chips also clear the highlight
+  a.addEventListener('change',end,{once:true});
+}
 async function initSync(){
   if(!window.supabase){setSync('Sync unavailable offline');return}
   sbc=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -1399,7 +1417,7 @@ function weightScreen(){
   <div class="field"><label for="wVal">Weight (${wUnit()})</label><input id="wVal" type="text" inputmode="decimal" value="${pre!=null?Math.round(toU(pre)*10)/10:''}" style="max-width:120px;font-size:20px;font-weight:600;text-align:right"></div></div>
   <button class="btn" id="wSaveB">Save weight</button><button class="btn sec" id="wGoalB">Goal &amp; units</button>
   ${wList().length?`<div class="sec-title">History</div><div class="card wlist">${wList().slice(-30).reverse().map(([d,v])=>`<div class="row"><span>${new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><span style="display:flex;gap:12px;align-items:center"><b>${wFmt(v)}</b><button class="chip" style="min-height:30px;padding:0 10px;color:var(--red)" data-wdel="${d}">Delete</button></span></div>`).join('')}</div>`:''}`,()=>{
-    const a=$('wVal');try{a.focus({preventScroll:true});a.setSelectionRange(0,a.value.length)}catch(e){}
+    const a=$('wVal');try{a.focus({preventScroll:true});preSel(a)}catch(e){}
     $('wGoalB').onclick=()=>{closeSheet();wGoalScreen()};
     $('wSaveB').onclick=()=>{const v=parseFloat(String(a.value).replace(',','.'));const d=$('wDate').value;if(!(v>0)||!d)return a.focus();
       S.weights=S.weights||{};S.weights[d]=Math.round(fromU(v)*100)/100;if(S.wStart==null)S.wStart=S.weights[d];save();view='progress';closeSheet();toast('Weight saved: '+wFmt(S.weights[d]))};
@@ -1445,7 +1463,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223142419';
+const APP_V='20261223142612';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
