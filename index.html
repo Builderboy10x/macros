@@ -237,6 +237,29 @@ button:active{transform:scale(.95)}
 #sbody.fwd{animation:fwd .32s cubic-bezier(.2,.9,.25,1)}#sbody.bwd{animation:bwd .3s cubic-bezier(.2,.9,.25,1)}
 .toast{transition:opacity .2s,transform .35s cubic-bezier(.3,1.5,.5,1);transform:translateX(-50%) translateY(14px) scale(.9)}
 .toast.on{transform:translateX(-50%) translateY(0) scale(1)}
+
+/* ---------- + menu & weight ---------- */
+.fab{transition:transform .3s cubic-bezier(.3,1.4,.5,1)}.fab.x{transform:rotate(45deg)}
+.fabmenu{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,0);pointer-events:none;transition:background .25s}
+.fabmenu.on{background:rgba(0,0,0,.28);pointer-events:auto}
+.fmi{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom) + 96px);display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.fmi button{display:flex;align-items:center;gap:12px;background:var(--card);border:0;border-radius:28px;padding:11px 20px 11px 14px;font-size:17px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.16);
+ opacity:0;transform:translateY(18px) scale(.85);transition:opacity .2s,transform .35s cubic-bezier(.3,1.4,.5,1)}
+.fmi button span{width:32px;height:32px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:17px}
+.fabmenu.on .fmi button{opacity:1;transform:none}
+.fabmenu.on .fmi button:nth-child(3){transition-delay:.03s}.fabmenu.on .fmi button:nth-child(2){transition-delay:.06s}.fabmenu.on .fmi button:nth-child(1){transition-delay:.09s}
+.nav{z-index:9}
+.wbig{display:flex;justify-content:space-between;align-items:flex-end;margin:8px 0 14px}
+.wbig b{font-size:30px;letter-spacing:-.5px}.wbig .chg{font-size:15px;font-weight:600}
+.wrange{display:flex;gap:6px;margin-bottom:12px}.wrange button{flex:1;border:0;border-radius:10px;padding:7px 0;font-size:14px;font-weight:600;background:var(--bg);color:var(--mut)}
+.wrange button.on{background:var(--ink);color:var(--card)}
+.wchart{position:relative;height:170px}
+.wchart svg{width:100%;height:100%;overflow:visible}
+@keyframes wgrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.wchart rect.wb{transform-box:fill-box;transform-origin:bottom;animation:wgrow .6s cubic-bezier(.22,1,.36,1) both}
+.wlist .row{display:flex;justify-content:space-between;align-items:center;width:100%}
+.wstat{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.wstat b{display:block;font-size:17px}.wstat span{font-size:13px;color:var(--mut)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -251,6 +274,11 @@ button:active{transform:scale(.95)}
   <button data-v="today"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 8h-2v9a1 1 0 0 1-1 1h-4v-6h-4v6H6a1 1 0 0 1-1-1v-9H3z"/></svg>Today</button>
   <button data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 20V12M12 20V5M19 20v-9M3 20h18"/></svg>Progress</button>
 </div><button class="fab" id="fab" aria-label="Add food">+</button></div>
+<div class="fabmenu" id="fabMenu"><div class="fmi">
+<button data-fa="weight"><span>&#9878;</span>Weight</button>
+<button data-fa="quick"><span>&#9889;</span>Quick add</button>
+<button data-fa="scan"><span>&#9783;</span>Barcode scan</button>
+<button data-fa="food"><span>&#128269;</span>Log food</button></div></div>
 <div class="toast" id="toast"></div>
 <input id="kbPrime" inputmode="decimal" tabindex="-1" aria-hidden="true" style="position:fixed;top:40%;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;pointer-events:none">
 <div class="sheet" id="sheet"><div class="shead"><button class="circ" id="back" aria-label="Back">&#8592;</button><b id="stitle"></b><span class="sp"></span><button id="sclose" hidden></button></div><div class="sbody" id="sbody"></div></div>
@@ -405,7 +433,7 @@ function renderProgress(){
   const rows=[];const end=new Date(cur);let sum={kcal:0,p:0,c:0,f:0},n=0;
   for(let i=6;i>=0;i--){const d=new Date(end);d.setDate(end.getDate()-i);const k=key(d),t=dayTot(k);rows.push([d,t]);if(hasLog(k)){n++;for(const x in sum)sum[x]+=t[x]}}
   const max=Math.max(S.goals.kcal,...rows.map(r=>r[1].kcal));const avg=x=>n?sum[x]/n:0;
-  $('view').innerHTML=`<div class="card pad"><h3>Calories, last 7 days</h3><div class="mut" style="margin:4px 0 10px">Goal ${fmt(S.goals.kcal)} cal &middot; logged on ${n} of 7 days</div>
+  $('view').innerHTML=weightCard()+`<div class="card pad"><h3>Calories, last 7 days</h3><div class="mut" style="margin:4px 0 10px">Goal ${fmt(S.goals.kcal)} cal &middot; logged on ${n} of 7 days</div>
   ${rows.map(([d,t])=>`<div class="prow"><span class="mut">${d.toLocaleDateString('en-GB',{weekday:'short'})}</span><div class="bar"><i style="width:${t.kcal/max*100}%;background:${t.kcal>S.goals.kcal?'var(--red)':'var(--blue)'}"></i></div><span style="text-align:right">${fmt(t.kcal)}</span></div>`).join('')}</div>
   <div class="card pad"><h3 style="margin-bottom:12px">Daily average (days logged)</h3><div style="margin-bottom:14px"><b style="font-size:24px">${fmt(avg('kcal'))} cal</b> <span class="mut">/ ${fmt(S.goals.kcal)}</span></div>${macroBars({kcal:avg('kcal'),p:avg('p'),c:avg('c'),f:avg('f')})}</div>`;
 }
@@ -463,18 +491,68 @@ function searchScreen(){
     else doSearch('');
   });
 }
-const allLocal=()=>[...S.foods,...S.recipes.map(recipeFood),...GEN];
+const ARM=[
+// [name, kcal, protein, carbs, fat per 100 g, usual portion g, other names for search]
+['Lavash bread',275,9,56,1.2,60,'լավաշ лаваш lavash'],
+['Matnakash bread',265,8.5,52,2.5,80,'մատնաքաշ матнакаш'],
+['Zhingyalov hats (herb flatbread)',180,5,30,4.5,200,'ժենգյալով հաց жингялов хац jingalov'],
+['Lahmajun',230,10,30,8,150,'լահմաջո лахмаджо lahmacun'],
+['Khorovats, pork (grilled)',270,25,0,19,200,'խորոված хоровац шашлык свинина barbecue bbq kebab'],
+['Khorovats, lamb (grilled)',290,24,0,21,200,'խորոված хоровац шашлык баранина barbecue bbq kebab'],
+['Khorovats, chicken (grilled)',190,27,0,9,200,'խորոված хоровац шашлык курица barbecue bbq kebab'],
+['Khorovats, beef (grilled)',230,28,0,13,200,'խորոված хоровац шашлык говядина barbecue bbq kebab'],
+['Khorovats, vegetables (aubergine, pepper, tomato)',70,1.5,7,4,150,'խորոված բանջարեղեն овощи հ salad barbecue'],
+['Lula kebab',280,18,3,22,150,'լյուլյա люля кебаб lyulya'],
+['Kyufta (Armenian meatballs)',240,17,2,18,150,'քյուֆթա кюфта kufta kofta'],
+['Tolma, grape leaves (meat and rice)',190,9,11,12,200,'տոլմա толма dolma'],
+['Tolma, cabbage leaves',183,8.3,13,11.1,200,'կաղամբի տոլմա толма капуста dolma cabbage'],
+['Pasuts tolma (Lenten, beans and lentils)',160,6,22,5,200,'պասուց տոլմա пасуц толма lenten'],
+['Khash',90,9,0.5,6,400,'խաշ хаш soup'],
+['Spas (yogurt soup)',60,3,7,2,300,'սպաս спас soup'],
+['Bozbash (lamb and vegetable soup)',85,6,6,4,350,'բոզբաշ бозбаш soup'],
+['Harissa (wheat and chicken porridge)',130,9,14,4,300,'հարիսա арисса hariseh herisa'],
+['Khashlama (boiled lamb with vegetables)',160,14,4,10,300,'խաշլամա хашлама'],
+['Ghapama (stuffed pumpkin with rice)',150,2.5,25,5,250,'ղափամա гапама pumpkin'],
+['Ishkhan (Sevan trout, grilled)',150,22,0,6.5,200,'իշխան ишхан trout fish'],
+['Tjvjik (fried liver with onion)',190,20,4,10,200,'տժվժիկ тжвжик liver'],
+['Manti (Armenian baked)',220,10,25,9,200,'մանթի манты manti'],
+['Borek with cheese',330,11,28,20,120,'բորեկ бёрек burek'],
+['Ajapsandal (vegetable stew)',90,1.5,8,6,200,'աջափսանդալ аджапсандал'],
+['Eech (bulgur and tomato salad)',170,3.5,24,7,150,'էջ eetch эч bulgur salad'],
+['Bulgur pilaf',150,4,25,4,200,'բլղուր փլավ булгур плов'],
+['Armenian plov (rice with meat)',173,6.4,19,7.7,300,'փլավ плов pilaf rice'],
+['Armenian shawarma in lavash',204,9.4,12.7,12.7,400,'շաուրմա шаурма shawarma'],
+['Basturma',250,38,1,10,40,'բաստուրմա бастурма pastirma'],
+['Sujukh (dried spicy sausage)',450,24,2,38,40,'սուջուխ суджук sujuk'],
+['Matsun (Armenian yogurt, 3.2% fat)',60,3,4.1,3.2,200,'մածուն мацун matzoon yogurt yoghurt'],
+['Tan (yogurt drink)',27,1.5,2,1.5,250,'թան тан ayran drink'],
+['Jajik (matsun and cucumber dip)',55,3,4,3,100,'ջաջիկ джаджик cacik tzatziki'],
+['Lori cheese',290,20,0,23,30,'լոռի պանիր сыр лори cheese'],
+['Chanakh cheese',260,17,0,21,30,'չանախ чанах cheese'],
+['Motal cheese',300,18,1,25,30,'մոթալ мотал cheese'],
+['Chechil (string cheese)',300,25,1,21,30,'չեչիլ чечил cheese'],
+['Gata (sweet pastry)',420,6,52,21,80,'գաթա гата'],
+['Pakhlava (Armenian baklava)',502,6.5,31.2,39.2,60,'փախլավա пахлава baklava'],
+['Nazook',430,6,55,20,50,'նազուկ назук'],
+['Sujukh (walnut and grape candy)',410,7,55,18,50,'շարոց шароц churchkhela чурчхела sujukh'],
+['Alani (dried peaches stuffed with walnuts)',300,5,55,8,40,'ալանի алани'],
+['Dried apricots',241,3.4,63,0.5,30,'չիր ծիրան курага abricot'],
+['Pomegranate juice',54,0.2,13,0.3,250,'նռան հյութ гранатовый сок'],
+['Armenian brandy (cognac)',231,0,0,0,40,'կոնյակ коньяк ararat'],
+['Armenian coffee, no sugar',2,0.1,0.3,0,60,'սուրճ кофе'],
+].map(([name,kcal,p,c,f,serv,aka],i)=>({id:'arm'+i,name,brand:'Armenian, typical recipe',aka:'armenian հայկական армянский '+aka,unit:'g',base:{kcal,p,c,f},serv,src:'gen'}));
+const allLocal=()=>[...S.foods,...S.recipes.map(recipeFood),...GEN,...ARM];
 function hl(name,words){let s=esc(name);for(const w of words){if(w.length<2)continue;const re=new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/s$/,'')+'\\w*)','ig');s=s.replace(re,'<b>$1</b>')}return s}
 function foodRow(f,i,words){
   const amt=lastAmtOf(f)||(f.unit==='g'?(f.serv||100):1);const v=scaled(f,amt);
   const amtTxt=f.unit==='g'?r0(amt)+' g':(f.servLabel||(r1(amt)+' serving'+(amt==1?'':'s')));
-  const sub=`${fmt(v.kcal)} cal, ${esc(amtTxt)}${f.brand&&f.src!=='gen'?', '+esc(f.brand):''}`;
+  const sub=`${fmt(v.kcal)} cal, ${esc(amtTxt)}${f.brand&&(f.src!=='gen'||f.aka)?', '+esc(f.aka?'Armenian':f.brand):''}`;
   return `<div class="fr"><button class="t" data-pick="${i}"><div class="nm">${hl(f.name,words||[])}${f.src==='recipe'?'<span class="tag">Recipe</span>':''}${f.src==='gen'?'<span class="vt">&#10003;</span>':''}</div><div class="sub">${sub}</div></button><button class="plus" data-quick="${i}" aria-label="Add">+</button></div>`}
 let picks=[],sTimer=null,sCtl=null;
 function doSearch(q){
   q=q.trim().toLowerCase();clearTimeout(sTimer);if(sCtl)sCtl.abort();
   const words=q.split(/\s+/).filter(Boolean);
-  const match=f=>{const h=(f.name+' '+(f.brand||'')).toLowerCase();return words.every(w=>h.includes(w)||(w.length>3&&w.endsWith('s')&&h.includes(w.slice(0,-1))))};
+  const match=f=>{const h=(f.name+' '+(f.brand||'')+' '+(f.aka||'')).toLowerCase();return words.every(w=>h.includes(w)||(w.length>3&&w.endsWith('s')&&h.includes(w.slice(0,-1))))};
   const seen=new Set();const recent=S.recent.filter(f=>{const k=f.name+'|'+f.brand;if(seen.has(k))return false;seen.add(k);return true});
   let list,head;
   if(sTab==='rec'){list=S.recipes.map(recipeFood).filter(match);head='My Recipes'}
@@ -718,7 +796,11 @@ function recipeEditor(draft){
 
 // ---------- events ----------
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;render();scrollTo(0,0)};
-$('fab').onclick=()=>{const h=new Date().getHours();openAdd(h<11?'b':h<15?'l':h<21?'d':'s')};
+const autoMeal=()=>{const h=new Date().getHours();return h<11?'b':h<15?'l':h<21?'d':'s'};
+function fabToggle(on){const m=$('fabMenu');on=on==null?!m.classList.contains('on'):on;m.classList.toggle('on',on);$('fab').classList.toggle('x',on)}
+$('fab').onclick=()=>fabToggle();
+$('fabMenu').onclick=e=>{const b=e.target.closest('[data-fa]');fabToggle(false);if(!b)return;const a=b.dataset.fa;
+  if(a==='food')openAdd(autoMeal());else if(a==='scan'){openSheet({mode:'log',meal:autoMeal()});scanScreen()}else if(a==='weight')weightScreen();else if(a==='quick'){openSheet({mode:'log',meal:autoMeal()});quickScreen()}};
 $('profBtn').onclick=()=>{view='settings';render();scrollTo(0,0)};
 $('datePick').onchange=e=>{const v=e.target.value;if(v){const [y,m,d]=v.split('-').map(Number);cur=new Date(y,m-1,d);render()}};
 $('week').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const [y,m,d]=b.dataset.day.split('-').map(Number);cur=new Date(y,m-1,d);render()};
@@ -726,6 +808,8 @@ $('back').onclick=back;$('sclose').onclick=closeSheet;
 $('sbody').addEventListener('click',e=>{const qb=e.target.closest('[data-quick]');if(qb){const f=picks[+qb.dataset.quick];if(f)quickLog(f);return}const b=e.target.closest('[data-pick]');if(b){const f=picks[+b.dataset.pick];if(f){primeKb();if($('results')&&ctx)ctx.snap={q:$('q').value,tab:sTab,html:$('results').innerHTML,picks:[...picks],y:$('sbody').scrollTop};foodScreen(f)}}});
 function primeKb(){try{const k=$('kbPrime');k.focus({preventScroll:true})}catch(e){}}
 $('view').addEventListener('click',e=>{
+  if(e.target.closest('[data-wlog]'))return weightScreen();if(e.target.closest('[data-wgoal]'))return wGoalScreen();
+  const wr=e.target.closest('[data-wr]');if(wr){wRange=+wr.dataset.wr;render();return}
   const go=e.target.closest('[data-go]');if(go){view=go.dataset.go;render();scrollTo(0,0);return}
   const a=e.target.closest('[data-addmeal]');if(a)return openAdd(a.dataset.addmeal);
   const es=e.target.closest('[data-esel]');if(es&&dEdit){const k=es.dataset.esel;dEdit.has(k)?dEdit.delete(k):dEdit.add(k);render();return}
@@ -765,6 +849,7 @@ async function push(){
 function mergeInto(a,b){
   a.days=a.days||{};
   for(const d in (b.days||{})){const A=a.days[d]||(a.days[d]={b:[],l:[],d:[],s:[]});for(const m of ['b','l','d','s']){A[m]=A[m]||[];const ids=new Set(A[m].map(e=>e.id));(b.days[d][m]||[]).forEach(e=>{if(!ids.has(e.id))A[m].push(e)})}}
+  a.weights={...(a.weights||{}),...(b.weights||{})};if(b.wGoal!=null)a.wGoal=b.wGoal;if(b.wStart!=null&&a.wStart==null)a.wStart=b.wStart;if(b.wUnit)a.wUnit=b.wUnit;
   for(const k of ['foods','recipes']){a[k]=a[k]||[];const ids=new Set(a[k].map(x=>x.id));(b[k]||[]).forEach(x=>{if(!ids.has(x.id))a[k].push(x)})}
   return a;
 }
@@ -880,6 +965,64 @@ addEventListener('resize',()=>glassTo(false));
     if(Math.abs(dx)<45||Math.abs(dy)>Math.abs(dx))return;cur=new Date(cur);cur.setDate(cur.getDate()+(dx<0?7:-7));
     render();if(!RM){W.style.setProperty('--wx',(dx<0?40:-40)+'px');W.classList.remove('slide');void W.offsetWidth;W.classList.add('slide')}},{passive:true});
 })();
+
+// ---------- weight ----------
+const WU={kg:[1,'kg'],lb:[2.20462,'lb']};
+function wUnit(){return WU[S.wUnit]?S.wUnit:'kg'}
+const toU=kg=>kg*WU[wUnit()][0], fromU=v=>v/WU[wUnit()][0];
+const wFmt=kg=>kg==null?'\u2013':(Math.round(toU(kg)*10)/10).toLocaleString('en-GB')+' '+wUnit();
+function wList(){return Object.entries(S.weights||{}).filter(([k,v])=>v!=null).sort((a,b)=>a[0]<b[0]?-1:1)}
+function wLatest(){const L=wList();return L.length?L[L.length-1][1]:null}
+function weightScreen(){
+  openSheet({mode:'weight'});
+  const k=curKey(),has=S.weights&&S.weights[k]!=null,pre=has?S.weights[k]:wLatest();
+  show('Weight',`<div class="card"><div class="field"><label for="wDate">Date</label><input type="date" id="wDate" value="${k}" style="max-width:170px"></div>
+  <div class="field"><label for="wVal">Weight (${wUnit()})</label><input id="wVal" type="text" inputmode="decimal" value="${pre!=null?Math.round(toU(pre)*10)/10:''}" style="max-width:120px;font-size:20px;font-weight:600;text-align:right"></div></div>
+  <button class="btn" id="wSaveB">Save weight</button>
+  ${wList().length?`<div class="sec-title">History</div><div class="card wlist">${wList().slice(-30).reverse().map(([d,v])=>`<div class="row"><span>${new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><span style="display:flex;gap:12px;align-items:center"><b>${wFmt(v)}</b><button class="chip" style="min-height:30px;padding:0 10px;color:var(--red)" data-wdel="${d}">Delete</button></span></div>`).join('')}</div>`:''}`,()=>{
+    const a=$('wVal');try{a.focus({preventScroll:true});a.setSelectionRange(0,a.value.length)}catch(e){}
+    $('wSaveB').onclick=()=>{const v=parseFloat(String(a.value).replace(',','.'));const d=$('wDate').value;if(!(v>0)||!d)return a.focus();
+      S.weights=S.weights||{};S.weights[d]=Math.round(fromU(v)*100)/100;if(S.wStart==null)S.wStart=S.weights[d];save();view='progress';closeSheet();toast('Weight saved: '+wFmt(S.weights[d]))};
+    $('sbody').querySelectorAll('[data-wdel]').forEach(b=>b.onclick=()=>{S.weights[b.dataset.wdel]=null;save();closeSheet();weightScreen()});
+  });
+}
+function wGoalScreen(){
+  openSheet({mode:'wgoal'});
+  show('Weight goal',`<div class="card"><div class="field"><label for="wgV">Goal weight (${wUnit()})</label><input id="wgV" type="text" inputmode="decimal" value="${S.wGoal!=null?Math.round(toU(S.wGoal)*10)/10:''}" style="max-width:120px;text-align:right"></div>
+  <div class="field"><label for="wsV">Starting weight (${wUnit()})</label><input id="wsV" type="text" inputmode="decimal" value="${S.wStart!=null?Math.round(toU(S.wStart)*10)/10:''}" style="max-width:120px;text-align:right"></div>
+  <div class="field"><label for="wuV">Units</label><select id="wuV"><option value="kg"${wUnit()==='kg'?' selected':''}>kg</option><option value="lb"${wUnit()==='lb'?' selected':''}>lb</option></select></div></div>
+  <button class="btn" id="wgSave">Save</button>`,()=>{
+    $('wuV').onchange=e=>{const g=parseFloat($('wgV').value),st=parseFloat($('wsV').value);const gk=g>0?fromU(g):null,sk=st>0?fromU(st):null;S.wUnit=e.target.value;$('wgV').value=gk?Math.round(toU(gk)*10)/10:'';$('wsV').value=sk?Math.round(toU(sk)*10)/10:''};
+    $('wgSave').onclick=()=>{const g=parseFloat(String($('wgV').value).replace(',','.')),st=parseFloat(String($('wsV').value).replace(',','.'));S.wUnit=$('wuV').value;S.wGoal=g>0?Math.round(fromU(g)*100)/100:null;S.wStart=st>0?Math.round(fromU(st)*100)/100:S.wStart;save();closeSheet()};
+  });
+}
+let wRange=90;
+function weightCard(){
+  const all=wList(),now=wLatest();
+  if(!all.length)return `<div class="card pad"><h3>Weight</h3><div class="mut" style="margin:6px 0 12px">Log your weight to see your progress here.</div><button class="btn" style="margin:0" data-wlog>Log weight</button></div>`;
+  const from=new Date();from.setDate(from.getDate()-wRange);const fk=wRange?key(from):'0';
+  let L=all.filter(([d])=>d>=fk);if(!L.length)L=all.slice(-1);
+  const pts=L.length>40?bucket(L):L;
+  const vals=pts.map(x=>toU(x[1])),goal=S.wGoal!=null?toU(S.wGoal):null;
+  let lo=Math.min(...vals,goal??Infinity),hi=Math.max(...vals,goal??-Infinity);const pad=Math.max(1,(hi-lo)*.25);lo=Math.floor(lo-pad);hi=Math.ceil(hi+pad*.4);
+  const W=340,H=150,n=pts.length,bw=Math.min(26,(W-30)/n*.7),step=(W-30)/n,y=v=>H-(v-lo)/(hi-lo)*H;
+  const ticks=[lo,(lo+hi)/2,hi].map(v=>Math.round(v));
+  const lbl=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  const showLbl=i=>n<=7||i===0||i===n-1||i===Math.floor(n/2);
+  const svg=`<svg viewBox="0 0 ${W} ${H+20}" preserveAspectRatio="none">
+   ${ticks.map(t=>`<line x1="0" x2="${W-30}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${W-26}" y="${y(t)+4}" font-size="11" fill="var(--mut)">${t}</text>`).join('')}
+   ${pts.map(([d,v],i)=>`<rect class="wb" style="animation-delay:${Math.min(i,30)*25}ms" x="${i*step+(step-bw)/2}" y="${y(toU(v))}" width="${bw}" height="${H-y(toU(v))}" rx="${Math.min(6,bw/2)}" fill="${i===n-1?'var(--blue)':'#8fb0f5'}"/>${showLbl(i)?`<text x="${i*step+step/2}" y="${H+15}" font-size="10.5" text-anchor="middle" fill="var(--mut)">${lbl(d)}</text>`:''}`).join('')}
+   ${goal!=null?`<line x1="0" x2="${W-30}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--green)" stroke-width="2" stroke-dasharray="6 5"/><text x="4" y="${y(goal)-5}" font-size="11" font-weight="600" fill="var(--green)">Goal ${Math.round(goal*10)/10}</text>`:''}</svg>`;
+  const start=S.wStart!=null?S.wStart:all[0][1],chg=now-start,toGo=S.wGoal!=null?now-S.wGoal:null;
+  const rc=r=>`<button data-wr="${r}"${wRange===r?' class="on"':''}>${{30:'1M',90:'3M',180:'6M',365:'1Y',0:'All'}[r]}</button>`;
+  return `<div class="card pad"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Weight</h3><button class="lpill" data-wlog>Log weight</button></div>
+  <div class="wbig"><div><b>${wFmt(now)}</b><div class="mut">Current</div></div><div style="text-align:right"><span class="chg" style="color:${chg<=0?'var(--green)':'var(--red)'}">${chg>0?'+':''}${wFmt(chg).replace(' ','\u00a0')}</span><div class="mut">since start</div></div></div>
+  <div class="wrange">${[30,90,180,365,0].map(rc).join('')}</div>
+  <div class="wchart">${svg}</div>
+  <div class="wstat"><div><b>${wFmt(start)}</b><span>Start</span></div><div><b>${S.wGoal!=null?wFmt(S.wGoal):'\u2013'}</b><span>Goal</span></div><div><b>${toGo!=null?(Math.abs(toGo)<0.05?'Reached':wFmt(Math.abs(toGo))):'\u2013'}</b><span>${toGo!=null&&Math.abs(toGo)>=0.05?'To go':'\u00a0'}</span></div></div>
+  <button class="btn sec" style="margin:12px 0 0" data-wgoal>${S.wGoal!=null?'Edit goal':'Set a goal weight'}</button></div>`;
+}
+function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 loadS();render();initSync();
 }
 </script>
