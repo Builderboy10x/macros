@@ -1160,7 +1160,7 @@ function voiceOverlay(meal){
   let got=false,tries=0;
   const start=()=>{
     try{if(vRec){vRec.onend=null;vRec.abort()}}catch(e){}
-    const R=new SR();vRec=R;R.lang='en-GB';R.interimResults=true;R.continuous=true;
+    const R=window.__sr||(window.__sr=new SR());vRec=R;R.lang='en-GB';R.interimResults=true;R.continuous=true;  // one shared recognizer: iPhone often fails on a second new one
     R.onresult=e=>{got=true;let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;text=t;say.classList.remove('ex');say.classList.add('live');say.textContent=t;talking()};
     R.onspeechstart=talking;
     R.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){quiet();bars.classList.add('idle');state.textContent='Microphone access is off for this app';finished=true}};
@@ -1398,7 +1398,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223141723';
+const APP_V='20261223141852';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
