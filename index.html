@@ -397,6 +397,16 @@ input.pre{color:var(--blue);background:var(--soft) !important;caret-color:transp
 .undo.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
 body.indiary .undo{bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .undo svg{width:18px;height:18px}
+
+/* meal ••• menu */
+.mmenu{position:fixed;z-index:80;min-width:272px;background:rgba(250,250,252,.9);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);
+ border-radius:26px;padding:8px 0;box-shadow:0 12px 40px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.06);transform-origin:var(--ox,50%) var(--oy,0);animation:mmIn .28s cubic-bezier(.3,1.35,.5,1)}
+@media (prefers-color-scheme:dark){.mmenu{background:rgba(44,46,52,.92)}}
+@keyframes mmIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.mmenu button{display:flex;align-items:center;gap:18px;width:100%;background:none;border:0;padding:15px 26px;font-size:19px;color:var(--ink);text-align:left}
+.mmenu button:disabled{opacity:.35}
+.mmenu svg{width:26px;height:26px;flex:none}
+.mmback{position:fixed;inset:0;z-index:79}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -508,7 +518,7 @@ function renderToday(){
     const Y=yday()[m]||[];
     const sw=!L.length&&Y.length?`<div class="swr" data-swipe="${m}"><div class="swbg">&#10003; Logged</div><div class="swfg"><b>Swipe right to log yesterday's meal again</b><span>${esc(Y[0].name)}${Y.length>1?` and ${Y.length-1} more`:''}</span></div></div>`:'';
     return `<div class="card mcard${sw?' hasw':''}"><div class="mtop"><span class="ic">${ICONS[m]}</span><button class="body" data-go="diary"><div class="nm">${n}</div>${L.length?`<div class="sub">${esc(L[0].name)}${L.length>1?` and ${L.length-1} more`:''}<br>${fmt(mt.kcal)} cal</div>`:''}</button>
-    <span class="acts"><button class="dots" data-go="diary" aria-label="Open ${n}">&bull;&bull;&bull;</button><button class="pill" data-addmeal="${m}">Log</button></span></div>${sw}</div>`}).join('');
+    <span class="acts"><button class="dots" data-mm="${m}" aria-label="Options for ${n}">&bull;&bull;&bull;</button><button class="pill" data-addmeal="${m}">Log</button></span></div>${sw}</div>`}).join('');
   bindSwipes();
 }
 let dEdit=null; // Set of "m:id" when editing
@@ -642,7 +652,7 @@ function searchScreen(){
   const title=ing?'Add ingredient':`<span id="mealName">${MEALS.find(x=>x[0]===ctx.meal)[1]}</span> &#9662;${mealSelect(ctx.meal)}`;
   show(title,`
   <div class="sbar">${SRCH}<input id="q" type="search" placeholder="Search for a food" autocomplete="off" enterkeyhint="search"><button class="x" id="qx" aria-label="Clear">&#10005;</button></div>
-  <div class="stabs" id="stabs"><button data-t="hist" class="on">History</button><button data-t="rec">My Recipes</button><button data-t="mine">My Foods</button></div>
+  <div class="stabs" id="stabs"><button data-t="hist" class="on">History</button>${ing?'':'<button data-t="meals">My Meals</button>'}<button data-t="rec">My Recipes</button><button data-t="mine">My Foods</button></div>
   <div class="acts3"${ing?' style="grid-template-columns:repeat(5,minmax(0,1fr))"':''}>${ing?`<button id="cScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>Barcode scan</button>`:`<button id="cScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>Barcode scan</button><button id="cVoice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Voice log</button><button id="cPhoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="13" r="3.5"/><path d="M12 9.5V7"/></svg>Meal scan</button><button id="cQuick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="10" r="6"/><path d="M14 7v6M11 10h6M9 15l-5 5M5 15l-2 2"/></svg>Quick add</button><button id="cWeight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8.5 10a3.5 3.5 0 0 1 7 0"/><path d="M12 10l1.5-1.5"/></svg>Weight</button>`}</div>
   <div id="results"></div>`,()=>{
     if(!ing)$('mealSel').onchange=e=>{ctx.meal=e.target.value;$('mealName').textContent=MEALS.find(x=>x[0]===ctx.meal)[1]};
@@ -722,6 +732,9 @@ function doSearch(q){
   const match=f=>{const h=(f.name+' '+(f.brand||'')+' '+(f.aka||'')).toLowerCase();return words.every(w=>h.includes(w)||(w.length>3&&w.endsWith('s')&&h.includes(w.slice(0,-1))))};
   const seen=new Set();const recent=S.recent.filter(f=>{const k=f.name+'|'+f.brand;if(seen.has(k))return false;seen.add(k);return true});
   let list,head;
+  if(sTab==='meals'){const M=(S.meals||[]).filter(x=>!q||x.name.toLowerCase().includes(q.toLowerCase()));
+    $('results').innerHTML=`<div class="rh">My Meals</div>`+(M.length?M.map(x=>{const t=tot(x.items);return `<div class="fr"><button class="t" data-mlog="${x.id}"><div class="nm">${esc(x.name)}</div><div class="sub">${fmt(t.kcal)} cal, ${x.items.length} item${x.items.length>1?'s':''}: ${esc(x.items.slice(0,3).map(e=>e.name).join(', '))}${x.items.length>3?'…':''}</div></button><button class="plus" data-mlog="${x.id}" aria-label="Log ${esc(x.name)}">+</button></div>`}).join(''):'<div class="empty">Save a meal from the ••• menu on the Today screen and it shows up here.</div>');
+    return}
   if(sTab==='rec'){list=S.recipes.map(recipeFood).filter(match);head='My Recipes'}
   else if(sTab==='mine'){list=S.foods.filter(match);head='My Foods'}
   else if(!q){list=recent.slice(0,25);head='Recently logged'}
@@ -990,11 +1003,12 @@ $('profBtn').onclick=()=>{view='settings';render();scrollTo(0,0)};
 $('datePick').onchange=e=>{const v=e.target.value;if(v){const [y,m,d]=v.split('-').map(Number);cur=new Date(y,m-1,d);render()}};
 $('week').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const [y,m,d]=b.dataset.day.split('-').map(Number);cur=new Date(y,m-1,d);render()};
 $('back').onclick=back;$('sclose').onclick=closeSheet;
-$('sbody').addEventListener('click',e=>{const qb=e.target.closest('[data-quick]');if(qb){const f=picks[+qb.dataset.quick];if(f)quickLog(f);return}const b=e.target.closest('[data-pick]');if(b){const f=picks[+b.dataset.pick];if(f){primeKb();if($('results')&&ctx)ctx.snap={q:$('q').value,tab:sTab,html:$('results').innerHTML,picks:[...picks],y:$('sbody').scrollTop};foodScreen(f)}}});
+$('sbody').addEventListener('click',e=>{const ml=e.target.closest('[data-mlog]');if(ml){const x=(S.meals||[]).find(z=>z.id===ml.dataset.mlog);if(x&&ctx){const D=day(curKey());for(const it of x.items)D[ctx.meal].push({...JSON.parse(JSON.stringify(it)),id:uid()});save();toast(fmt(tot(x.items).kcal)+' cal added to '+MEALS.find(y=>y[0]===ctx.meal)[1])}return}const qb=e.target.closest('[data-quick]');if(qb){const f=picks[+qb.dataset.quick];if(f)quickLog(f);return}const b=e.target.closest('[data-pick]');if(b){const f=picks[+b.dataset.pick];if(f){primeKb();if($('results')&&ctx)ctx.snap={q:$('q').value,tab:sTab,html:$('results').innerHTML,picks:[...picks],y:$('sbody').scrollTop};foodScreen(f)}}});
 function primeKb(){try{const k=$('kbPrime');k.focus({preventScroll:true})}catch(e){}}
 $('view').addEventListener('click',e=>{
   if(e.target.closest('[data-wlog]'))return weightScreen();if(e.target.closest('[data-wgoal]'))return wGoalScreen();
   const wr=e.target.closest('[data-wr]');if(wr){wRange=+wr.dataset.wr;render();return}
+  const mmb=e.target.closest('[data-mm]');if(mmb)return mealMenu(mmb,mmb.dataset.mm);
   const go=e.target.closest('[data-go]');if(go){view=go.dataset.go;render();scrollTo(0,0);return}
   const a=e.target.closest('[data-addmeal]');if(a)return openAdd(a.dataset.addmeal);
   const es=e.target.closest('[data-esel]');if(es&&dEdit){const k=es.dataset.esel;dEdit.has(k)?dEdit.delete(k):dEdit.add(k);render();return}
@@ -1035,7 +1049,7 @@ function mergeInto(a,b){
   a.days=a.days||{};
   for(const d in (b.days||{})){const A=a.days[d]||(a.days[d]={b:[],l:[],d:[],s:[]});for(const m of ['b','l','d','s']){A[m]=A[m]||[];const ids=new Set(A[m].map(e=>e.id));(b.days[d][m]||[]).forEach(e=>{if(!ids.has(e.id))A[m].push(e)})}}
   a.weights={...(a.weights||{}),...(b.weights||{})};if(b.wGoal!=null)a.wGoal=b.wGoal;if(b.wStart!=null&&a.wStart==null)a.wStart=b.wStart;if(b.wUnit)a.wUnit=b.wUnit;
-  for(const k of ['foods','recipes']){a[k]=a[k]||[];const ids=new Set(a[k].map(x=>x.id));(b[k]||[]).forEach(x=>{if(!ids.has(x.id))a[k].push(x)})}
+  for(const k of ['foods','recipes','meals']){a[k]=a[k]||[];const ids=new Set(a[k].map(x=>x.id));(b[k]||[]).forEach(x=>{if(!ids.has(x.id))a[k].push(x)})}
   return a;
 }
 async function pull(){
@@ -1338,6 +1352,57 @@ function showUndo(U){
   b.onclick=()=>{clearTimeout(undoT);b.classList.remove('on');S.days[U.k]=U.d;save();render();toast('Restored')};
   undoT=setTimeout(()=>b.classList.remove('on'),2000);
 }
+
+// ---------- meal ••• menu: Copy from / Copy to / Save meal ----------
+const IC_COPY='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="8.5" width="12" height="12" rx="1.5"/><path d="M8.5 8.5V4.5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-4"/></svg>';
+const IC_SAVE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4.5-6 4.5z"/></svg>';
+function mealMenu(btn,m){
+  closeMealMenu();const has=(day(curKey())[m]||[]).length>0;
+  const bk=document.createElement('div');bk.className='mmback';bk.onclick=closeMealMenu;
+  const mn=document.createElement('div');mn.className='mmenu';mn.id='mmenu';
+  mn.innerHTML=`<button data-a="from">${IC_COPY}Copy from</button><button data-a="to"${has?'':' disabled'}>${IC_COPY}Copy to</button><button data-a="save"${has?'':' disabled'}>${IC_SAVE}Save meal</button>`;
+  document.body.append(bk,mn);
+  const r=btn.getBoundingClientRect(),w=mn.offsetWidth,h=mn.offsetHeight;
+  let left=Math.max(12,Math.min(innerWidth-w-12,r.left+r.width/2-w/2-40)),top=r.bottom+6;
+  if(top+h>innerHeight-110){top=r.top-h-6;mn.style.setProperty('--oy','100%')}
+  mn.style.left=left+'px';mn.style.top=top+'px';mn.style.setProperty('--ox',(r.left+r.width/2-left)+'px');
+  mn.onclick=e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;closeMealMenu();
+    ({from:()=>mealCopyFrom(m),to:()=>mealCopyTo(m),save:()=>mealSave(m)})[b.dataset.a]()};
+}
+function closeMealMenu(){document.querySelectorAll('.mmenu,.mmback').forEach(x=>x.remove())}
+const mName=m=>MEALS.find(x=>x[0]===m)[1];
+const niceDay=k=>{const [y,mo,d]=k.split('-').map(Number),x=new Date(y,mo-1,d),t=new Date(),yd=new Date();yd.setDate(t.getDate()-1);const tm=new Date();tm.setDate(t.getDate()+1);
+  return k===key(t)?'Today':k===key(yd)?'Yesterday':k===key(tm)?'Tomorrow':x.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})};
+function mealCopyFrom(m){
+  openSheet({mode:'copy'});const list=[];
+  for(let i=1;i<=30&&list.length<14;i++){const d=new Date(cur);d.setDate(d.getDate()-i);const k=key(d),L=(S.days[k]||{})[m]||[];if(L.length)list.push([k,L])}
+  show('Copy '+mName(m)+' from',`<div class="mfsec">Pick a day</div><div class="mf">${list.length?list.map(([k,L])=>`<button class="r" data-cf="${k}" style="width:100%;background:none;border:0;border-top:1px solid #e4e5e9;text-align:left;padding:12px 18px;min-height:62px"><span style="flex:1;min-width:0"><span class="l" style="display:block">${niceDay(k)}</span><span class="mut" style="font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(L.map(e=>e.name).join(', '))}</span></span><span class="mut">${fmt(tot(L).kcal)} cal</span></button>`).join(''):'<div class="r"><span class="mut">No '+mName(m).toLowerCase()+' logged in the last 30 days.</span></div>'}</div>
+  <div class="mfsec">Or another date</div><div class="mf"><div class="r"><label class="l" for="cfDate">Date</label><input type="date" id="cfDate" style="max-width:170px"></div></div>`,()=>{
+    const go=k=>{const L=(S.days[k]||{})[m]||[];if(!L.length)return toast('Nothing logged for '+mName(m).toLowerCase()+' that day');const D=day(curKey());
+      for(const e of L)D[m].push({...JSON.parse(JSON.stringify(e)),id:uid()});save();closeSheet();toast(fmt(tot(L).kcal)+' cal copied to '+mName(m))};
+    $('sbody').querySelectorAll('[data-cf]').forEach(b=>b.onclick=()=>go(b.dataset.cf));$('cfDate').onchange=e=>{if(e.target.value)go(e.target.value)};
+  },{form:true});
+}
+function mealCopyTo(m){
+  openSheet({mode:'copy'});const t=new Date();const tm=new Date();tm.setDate(t.getDate()+1);
+  const src=JSON.parse(JSON.stringify(day(curKey())[m]||[]));
+  show('Copy '+mName(m)+' to',`<div class="mfsec">${src.length} item${src.length>1?'s':''}, ${fmt(tot(src).kcal)} cal</div><div class="mf">
+  <div class="r"><label class="l" for="ctDate">Day</label><input type="date" id="ctDate" value="${key(curKey()===key(t)?tm:t)}" style="max-width:170px"></div>
+  <div class="r"><span class="l">Meal</span><span class="val" id="ctMealT">${mName(m)}</span>${mealSelect(m).replace('<select id="mealSel">','<select id="mealSel" class="hide" aria-label="Meal">')}</div></div>
+  <div class="mfnote" id="ctNote"></div>`,()=>{
+    const note=()=>{const k=$('ctDate').value;$('ctNote').textContent=k?'Copies to '+niceDay(k)+', '+mName($('mealSel').value)+'.':''};
+    $('mealSel').onchange=e=>{$('ctMealT').textContent=mName(e.target.value);note()};$('ctDate').onchange=note;note();
+  },{form:true,right:{icon:'&#10003;',label:'Copy',fn:()=>{const k=$('ctDate').value,to=$('mealSel').value;if(!k)return;
+    const D=day(k);for(const e of src)D[to].push({...e,id:uid()});save();closeSheet();toast('Copied to '+niceDay(k)+', '+mName(to))}}});
+}
+function mealSave(m){
+  openSheet({mode:'savemeal'});const items=JSON.parse(JSON.stringify(day(curKey())[m]||[]));
+  show('Save Meal',`<div class="mf"><div class="r"><label class="l" for="smN">Meal name<small>Required</small></label><input id="smN" placeholder="ex. My usual ${mName(m).toLowerCase()}" autocomplete="off"></div></div>
+  <div class="mfsec">${items.length} item${items.length>1?'s':''}, ${fmt(tot(items).kcal)} cal</div><div class="mf">${items.map(e=>`<div class="r"><span style="flex:1;min-width:0"><span class="l" style="display:block">${esc(e.name)}</span><span class="mut" style="font-size:14px">${esc([e.brand,e.qty].filter(Boolean).join(' \u2022 '))}</span></span><span>${fmt(e.kcal)}</span></div>`).join('')}</div>`,()=>{
+    const upd=()=>setRight(!!$('smN').value.trim());$('smN').oninput=upd;upd();try{$('smN').focus({preventScroll:true})}catch(x){}
+  },{form:true,right:{icon:'&#10003;',label:'Save',fn:()=>{const name=$('smN').value.trim();if(!name)return;
+    S.meals=[{id:'ml'+uid(),name,items:items.map(e=>({...e,id:uid()}))},...(S.meals||[])];save();closeSheet();toast('Saved to My Meals')}}});
+}
 async function initSync(){
   if(!window.supabase){setSync('Sync unavailable offline');return}
   sbc=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -1483,7 +1548,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223142704';
+const APP_V='20261223142913';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
