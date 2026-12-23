@@ -407,6 +407,15 @@ body.indiary .undo{bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .mmenu button:disabled{opacity:.35}
 .mmenu svg{width:26px;height:26px;flex:none}
 .mmback{position:fixed;inset:0;z-index:79}
+
+/* tab bar icons: outline when off, filled when on (MyFitnessPal style) */
+body .navpill button{padding:7px 24px 6px;min-width:84px;font-size:13px;font-weight:600;gap:3px}
+body .navpill svg.tic{width:26px;height:26px;overflow:visible}
+.tic path.f{opacity:0;transform:scale(.6);transform-origin:12px 15px;transition:opacity .2s,transform .35s cubic-bezier(.3,1.5,.5,1)}
+.navpill button.on .tic path.f{opacity:1;transform:none}
+.tic g.f rect{transform-box:fill-box;transform-origin:bottom;transform:scaleY(0);transition:transform .45s cubic-bezier(.22,1.2,.36,1)}
+.navpill button.on .tic g.f rect{transform:scaleY(1)}
+.navpill button.on .tic g.f .b1{transition-delay:.07s}.navpill button.on .tic g.f .b2{transition-delay:.14s}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -418,8 +427,8 @@ body.indiary .undo{bottom:calc(env(safe-area-inset-bottom) + 28px)}
 </div>
 <main id="view"></main>
 <div class="nav"><div class="navpill" id="tabs"><span class="glass" id="glass"></span>
-  <button data-v="today"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 8h-2v9a1 1 0 0 1-1 1h-4v-6h-4v6H6a1 1 0 0 1-1-1v-9H3z"/></svg>Today</button>
-  <button data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 20V12M12 20V5M19 20v-9M3 20h18"/></svg>Progress</button>
+  <button data-v="today"><svg viewBox="0 0 24 24" class="tic"><path class="f" d="M4.5 10.2 12 4l7.5 6.2v9.3a1 1 0 0 1-1 1h-4v-5.6h-5v5.6h-4a1 1 0 0 1-1-1z" fill="currentColor"/><path d="M4.5 10.2 12 4l7.5 6.2v9.3a1 1 0 0 1-1 1h-4v-5.6h-5v5.6h-4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>Today</button>
+  <button data-v="progress"><svg viewBox="0 0 24 24" class="tic"><g class="f" fill="currentColor"><rect class="b0" x="3.5" y="13" width="4.5" height="7.5" rx="1.2"/><rect class="b1" x="9.75" y="8.5" width="4.5" height="12" rx="1.2"/><rect class="b2" x="16" y="4" width="4.5" height="16.5" rx="1.2"/></g><g fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3.5" y="13" width="4.5" height="7.5" rx="1.2"/><rect x="9.75" y="8.5" width="4.5" height="12" rx="1.2"/><rect x="16" y="4" width="4.5" height="16.5" rx="1.2"/></g></svg>Progress</button>
 </div><button class="fab" id="fab" aria-label="Add food">+</button></div>
 <div class="fabmenu" id="fabMenu"><div class="fmi">
 <button data-fa="voice"><span>&#127908;</span>Voice log</button>
@@ -1548,7 +1557,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223142913';
+const APP_V='20261223143217';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
