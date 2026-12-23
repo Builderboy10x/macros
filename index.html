@@ -872,20 +872,36 @@ function loginScreen(){
   <div class="card"><div class="field"><label for="em">Email</label><input id="em" type="email" autocomplete="username" style="max-width:220px"></div>
   <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" style="max-width:220px"></div></div>
   <div class="mut" id="authMsg" style="padding:0 4px"></div>
-  <button class="btn" id="doIn">Sign in</button><button class="btn sec" id="doUp">Create account</button>`,()=>{
+  <button class="btn" id="doIn">Sign in</button><button class="btn sec" id="doUp">Create account</button><button class="addlink" id="doForgot" style="width:100%;text-align:center">Forgot password?</button>`,()=>{
     const msg=t=>$('authMsg').textContent=t;
     $('doIn').onclick=async()=>{const email=$('em').value.trim(),password=$('pw').value;if(!email||!password)return msg('Enter your email and password.');msg('Signing in\u2026');
       const {data,error}=await sbc.auth.signInWithPassword({email,password});if(error)return msg(error.message);user=data.user;closeSheet();pull()};
+    $('doForgot').onclick=async()=>{const email=$('em').value.trim();if(!email){msg('Type your email above, then tap Forgot password again.');return $('em').focus()}
+      msg('Sending reset email\u2026');const {error}=await sbc.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+      msg(error?error.message:'Check your email for a reset link. Open it on this device to choose a new password.')};
     $('doUp').onclick=async()=>{const email=$('em').value.trim(),password=$('pw').value;if(!email||password.length<8)return msg('Enter your email and a password of at least 8 characters.');msg('Creating account\u2026');
       const {data,error}=await sbc.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});if(error)return msg(error.message);
       if(data.session){user=data.user;closeSheet();pull()}else msg('Check your email and tap the confirmation link, then come back and sign in.')};
+  });
+}
+
+function newPasswordScreen(){
+  openSheet({mode:'auth'});
+  show('New password',`<div class="card pad"><h3>Choose a new password</h3><div class="mut">At least 8 characters.</div></div>
+  <div class="card"><div class="field"><label for="np1">New password</label><input id="np1" type="password" autocomplete="new-password" style="max-width:220px"></div>
+  <div class="field"><label for="np2">Repeat it</label><input id="np2" type="password" autocomplete="new-password" style="max-width:220px"></div></div>
+  <div class="mut" id="npMsg" style="padding:0 4px"></div><button class="btn" id="npSave">Save new password</button>`,()=>{
+    $('npSave').onclick=async()=>{const a=$('np1').value,b=$('np2').value;const m=t=>$('npMsg').textContent=t;
+      if(a.length<8)return m('Use at least 8 characters.');if(a!==b)return m('The two passwords don\u2019t match.');
+      m('Saving\u2026');const {error}=await sbc.auth.updateUser({password:a});if(error)return m(error.message);
+      closeSheet();toast('Password changed');pull()};
   });
 }
 async function initSync(){
   if(!window.supabase){setSync('Sync unavailable offline');return}
   sbc=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   const {data:{session}}=await sbc.auth.getSession();user=session?session.user:null;
-  sbc.auth.onAuthStateChange((ev,s)=>{user=s?s.user:null;if(view==='settings'&&!$('sheet').classList.contains('open'))render()});
+  sbc.auth.onAuthStateChange((ev,s)=>{user=s?s.user:null;if(ev==='PASSWORD_RECOVERY')setTimeout(newPasswordScreen,50);if(view==='settings'&&!$('sheet').classList.contains('open'))render()});
   render();if(user)pull();else{let skipped=false;try{skipped=!!localStorage.getItem('mfb_skip')}catch(e){}if(!skipped)loginScreen()}
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)pull()});
 }
@@ -1025,7 +1041,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223111704';
+const APP_V='20261223112205';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
