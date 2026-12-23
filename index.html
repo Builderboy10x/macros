@@ -1474,6 +1474,39 @@ function haptic(){
   try{const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';
     const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;l.appendChild(i);document.body.appendChild(l);l.click();setTimeout(()=>l.remove(),50)}catch(e){}
 }
+
+// ---------- swipe from the left edge to go back (iPhone style) ----------
+let skipSlide=false;
+(()=>{
+  let x0=null,y0=0,t0=0,dx=0,lock=null,tg=null,act=null,inSheet=false;
+  const W=()=>innerWidth;
+  const setX=x=>tg.forEach(t=>{t.style.transform=x?`translateX(${x}px)`:'';t.style.boxShadow=x?'-10px 0 30px rgba(0,0,0,.12)':''});
+  document.addEventListener('touchstart',e=>{
+    const t=e.touches[0];if(t.clientX>28||e.touches.length>1){x0=null;return}
+    const sh=$('sheet');inSheet=sh.classList.contains('open');
+    if(inSheet){tg=[sh];act=()=>{if(stack.length>1){stack.pop();paint()}else{closeSheet();sh.classList.remove('closing')}}}
+    else if(view==='diary'||view==='settings'){tg=[$('view')];act=()=>{view='today';render();scrollTo(0,0)}}
+    else{x0=null;return}
+    if(document.querySelector('.vov,.mmenu'))return x0=null;
+    x0=t.clientX;y0=t.clientY;t0=Date.now();dx=0;lock=null;tg.forEach(t=>t.style.transition='none');
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    if(x0==null)return;const t=e.touches[0],mx=t.clientX-x0,my=t.clientY-y0;
+    if(lock==null&&(Math.abs(mx)>8||Math.abs(my)>8))lock=mx>Math.abs(my)?'x':'y';
+    if(lock!=='x')return;if(e.cancelable)e.preventDefault();dx=Math.max(0,mx);setX(dx);
+  },{passive:false});
+  const end=()=>{
+    if(x0==null)return;x0=null;if(lock!=='x'){tg.forEach(t=>t.style.transition='');return}
+    const v=dx/Math.max(1,Date.now()-t0),go=dx>W()*.33||(v>.5&&dx>40);
+    tg.forEach(t=>t.style.transition='transform .22s cubic-bezier(.2,.9,.25,1),box-shadow .22s');
+    if(!go){setX(0);setTimeout(()=>tg.forEach(t=>t.style.transition=''),240);return}
+    setX(W());haptic();
+    setTimeout(()=>{const T=tg;skipSlide=!inSheet;act();T.forEach(t=>{t.style.transition='none';t.style.transform='';t.style.boxShadow=''});
+      if(!inSheet){const V=$('view');V.classList.remove('vpop');V.style.animation='pgInL .3s cubic-bezier(.32,.72,0,1) both';setTimeout(()=>V.style.animation='',320)}
+      requestAnimationFrame(()=>T.forEach(t=>t.style.transition=''))},220);
+  };
+  document.addEventListener('touchend',end);document.addEventListener('touchcancel',end);
+})();
 // ---------- motion ----------
 const RM=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})();
 const NUMSEL='.calrow b,.macros .v b,.ring b,.dmac b,.dmac .pc,.dmeal .mh b,.dmeal .mm span,.prow span:last-child,.dent .k';
@@ -1522,7 +1555,7 @@ function mPlay(prev){
   requestAnimationFrame(()=>{
     bars.forEach((e,i)=>{e.style.transition=`width .7s cubic-bezier(.22,1,.36,1) ${fresh?Math.min(i,12)*45+80:0}ms`;e.style.width=to[i]});
     rings.forEach((e,i)=>{e.style.transition=`stroke-dasharray .8s cubic-bezier(.22,1,.36,1) ${fresh?120:0}ms, stroke-dashoffset .8s cubic-bezier(.22,1,.36,1) ${fresh?120:0}ms`;
-      e.style.strokeDasharray=rTo[i][0].replace(/ /g,'px ')+'px';e.style.strokeDashoffset=rTo[i][1]+'px'});
+      if(rTo[i][0]==null){e.style.strokeDasharray='';e.style.strokeDashoffset='';return}e.style.strokeDasharray=rTo[i][0].replace(/ /g,'px ')+'px';e.style.strokeDashoffset=(rTo[i][1]||0)+'px'});
   });
   if(prev&&!tabChange){
     const els=[...V.querySelectorAll(NUMSEL)];if(!(dayChange&&mKind))els.forEach((e,i)=>digits(e,prev.nums[i]));
@@ -1540,6 +1573,7 @@ if(!RM){
     if(pv&&pv!==view&&stk(view)&&!stk(pv))kind='push';
     else if(pv&&pv!==view&&stk(pv)&&!stk(view))kind='pop';
     else if(pv&&pv===view&&pk!==nk&&(view==='diary'||view==='today'))kind=nk>pk?'next':'prev';
+    if(skipSlide){kind=null;skipSlide=false}
     let snap=null;try{if(kind&&!document.querySelector('#sheet.open'))snap=pageSnap(kind)}catch(e){}
     mKind=snap?kind:null;_r();try{mPlay(prev)}catch(e){};mPrev=mSnap();
     if(snap)try{pageSlide(snap,kind)}catch(e){snap.remove()}};
@@ -1613,7 +1647,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223143953';
+const APP_V='20261223144207';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
