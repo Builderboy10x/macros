@@ -377,6 +377,15 @@ body .wd{font-size:11px}
 .swbg{position:absolute;inset:0;background:#34c759;color:#fff;font-weight:700;display:flex;align-items:center;padding-left:16px;font-size:16px;opacity:0;transition:opacity .2s}
 .swfg{position:relative;background:var(--card);padding:12px 0 2px;display:flex;flex-direction:column;gap:2px;touch-action:pan-y;transition:transform .3s cubic-bezier(.3,1.2,.5,1)}
 .swfg b{font-size:15px;font-weight:700}.swfg span{font-size:14.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- swipe left to delete (diary) ---------- */
+.dmeal{overflow:hidden}
+.dsw{position:relative;margin:0 -15px;padding:0 15px;transition:height .28s ease,opacity .2s}
+.dsw .dent{position:relative;z-index:1;transition:transform .3s cubic-bezier(.2,.9,.25,1);will-change:transform}
+.dsw .ddel{position:absolute;right:15px;top:50%;width:56px;height:46px;margin-top:-23px;border:0;border-radius:14px;background:#e84e3c;color:#fff;display:grid;place-items:center;opacity:0;transform:scale(.6);transition:opacity .2s,transform .25s cubic-bezier(.3,1.4,.5,1)}
+.dsw .ddel svg{width:24px;height:24px}
+.dsw.open .ddel,.dsw.drag .ddel{opacity:1;transform:none}
+.dsw.gone{opacity:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -504,7 +513,8 @@ function renderDiary(){
   const C={c:t.c*4,f:t.f*9,p:t.p*4},cs=C.c+C.f+C.p,pc=k=>cs?Math.round(C[k]/cs*100):0;
   const isGen=e=>e.food&&(e.food.src==='gen'||e.food.src==='off');
   const ent=(m,e)=>{const k=m+':'+e.id,on=dEdit&&dEdit.has(k);
-    return `<button class="dent${on?' on':''}" data-${dEdit?'esel':'entry'}="${k}">${dEdit?`<span class="ck">${on?CHECK:''}</span>`:''}<span style="flex:1;min-width:0"><div class="nm">${esc(e.name)}${isGen(e)?SHIELD:''}</div><div class="sb">${esc([e.brand,e.qty].filter(Boolean).join(' • '))}</div></span><span class="k">${fmt(e.kcal)}</span></button>`};
+    const BIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
+    return (dEdit?'':`<div class="dsw" data-sw="${k}"><button class="ddel" data-del="${k}" aria-label="Delete ${esc(e.name)}">${BIN}</button>`)+`<button class="dent${on?' on':''}" data-${dEdit?'esel':'entry'}="${k}">${dEdit?`<span class="ck">${on?CHECK:''}</span>`:''}<span style="flex:1;min-width:0"><div class="nm">${esc(e.name)}${isGen(e)?SHIELD:''}</div><div class="sb">${esc([e.brand,e.qty].filter(Boolean).join(' • '))}</div></span><span class="k">${fmt(e.kcal)}</span></button>`+(dEdit?'':'</div>')};
   $('view').innerHTML=`<div class="dhead"><button class="circ" data-go="today" aria-label="Back">&#8249;</button>
   <div class="dnav"><button class="ar" id="dPrev" aria-label="Previous day">&#8249;</button><button class="dl"><span>${dateLabel()}</span><i>&#9660;</i><input type="date" id="dPick" value="${curKey()}" aria-label="Pick a date"></button><button class="ar" id="dNext" aria-label="Next day">&#8250;</button></div><span style="width:40px"></span></div>
   <div class="card dsum"><div class="ring">${ringSvg(t)}<div><b>${fmt(t.kcal)}</b><span>cal</span></div></div>
@@ -521,7 +531,7 @@ function renderDiary(){
   $('dPrev').onclick=()=>shift(-1);$('dNext').onclick=()=>shift(1);
   $('dPick').onchange=e=>{const v=e.target.value;if(v){const [y,mo,dd]=v.split('-').map(Number);cur=new Date(y,mo-1,dd);dEdit=null;render()}};
   $('dEditB').onclick=()=>{dEdit=dEdit?null:new Set();render()};
-  $('dCopy').onclick=copyFromScreen;
+  $('dCopy').onclick=copyFromScreen;bindDelSwipes();
   if(dEdit){
     $('eDone').onclick=()=>{dEdit=null;render()};
     $('eDel').onclick=()=>{if(!dEdit.size)return toast('Tap items to select them');const D=day(curKey());for(const k of dEdit){const [m,id]=k.split(':');D[m]=D[m].filter(z=>z.id!==id)}const n=dEdit.size;dEdit=new Set();save();render();toast('Deleted '+n+' item'+(n>1?'s':''))};
@@ -1253,6 +1263,43 @@ function bindSwipes(){
 function logYesterday(m){const Y=yday()[m]||[];if(!Y.length)return;const D=day(curKey());
   for(const e of Y)D[m].push({...JSON.parse(JSON.stringify(e)),id:uid()});save();render();
   toast(fmt(tot(Y).kcal)+' cal added to '+MEALS.find(x=>x[0]===m)[1])}
+
+// ---------- diary: swipe left to reveal Delete ----------
+const OPEN_X=-74;
+function closeSwipes(except){document.querySelectorAll('.dsw.open').forEach(r=>{if(r!==except){r.classList.remove('open');r.querySelector('.dent').style.transform=''}})}
+function bindDelSwipes(){
+  document.querySelectorAll('.dsw').forEach(row=>{
+    const fg=row.querySelector('.dent');let x0=null,y0=0,dx=0,lock=null,base=0;
+    const set=x=>{fg.style.transform=x?`translateX(${x}px)`:''};
+    const down=(x,y)=>{x0=x;y0=y;dx=0;lock=null;base=row.classList.contains('open')?OPEN_X:0;fg.style.transition='none';closeSwipes(row)};
+    const move=(x,y,ev)=>{if(x0==null)return;const mx=x-x0,my=y-y0;
+      if(lock==null&&(Math.abs(mx)>8||Math.abs(my)>8))lock=Math.abs(mx)>Math.abs(my)?'x':'y';
+      if(lock!=='x')return;if(ev&&ev.cancelable)ev.preventDefault();
+      dx=Math.min(0,base+mx);if(dx<OPEN_X)dx=OPEN_X+(dx-OPEN_X)*.35;set(dx);row.classList.toggle('drag',dx<-12)};
+    const up=()=>{if(x0==null)return;x0=null;fg.style.transition='';row.classList.remove('drag');
+      if(lock!=='x'){return}
+      // swallow the tap that follows a swipe
+      const stop=e=>{e.stopPropagation();e.preventDefault()};row.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>row.removeEventListener('click',stop,{capture:true}),400);
+      if(dx<OPEN_X-60)return delEntry(row.dataset.sw,row);          // long swipe deletes straight away
+      if(dx<OPEN_X/2){row.classList.add('open');set(OPEN_X)}else{row.classList.remove('open');set(0)}};
+    row.addEventListener('touchstart',e=>down(e.touches[0].clientX,e.touches[0].clientY),{passive:true});
+    row.addEventListener('touchmove',e=>move(e.touches[0].clientX,e.touches[0].clientY,e),{passive:false});
+    row.addEventListener('touchend',up);row.addEventListener('touchcancel',up);
+    row.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.target.closest('.ddel'))return;down(e.clientX,e.clientY);
+      const mv=ev=>move(ev.clientX,ev.clientY,ev),u=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',u);up()};
+      addEventListener('pointermove',mv);addEventListener('pointerup',u)});
+    row.querySelector('.ddel').onclick=e=>{e.stopPropagation();delEntry(row.dataset.sw,row)};
+    // tapping an open row just closes it
+    fg.addEventListener('click',e=>{if(row.classList.contains('open')){e.stopPropagation();e.preventDefault();row.classList.remove('open');set(0)}},{capture:true});
+  });
+}
+function delEntry(k,row){
+  const [m,id]=k.split(':');const D=day(curKey());const x=D[m].find(z=>z.id===id);if(!x)return;
+  const done=()=>{D[m]=D[m].filter(z=>z.id!==id);save();render();toast('Deleted '+x.name)};
+  if(RM||!row)return done();
+  row.style.height=row.offsetHeight+'px';row.querySelector('.dent').style.transform='translateX(-110%)';row.classList.add('gone');
+  requestAnimationFrame(()=>{row.style.height='0px';row.style.paddingTop=row.style.paddingBottom='0'});setTimeout(done,300);
+}
 async function initSync(){
   if(!window.supabase){setSync('Sync unavailable offline');return}
   sbc=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -1398,7 +1445,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223141852';
+const APP_V='20261223142419';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
