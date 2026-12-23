@@ -292,9 +292,8 @@ button:active{transform:scale(.95)}
 .vbox .brand{font-size:24px;font-weight:800;color:var(--blue);letter-spacing:-.4px}
 .vbox .vx{position:absolute;right:18px;top:16px;background:none;border:0;font-size:22px;color:var(--mut)}
 .vbars{display:flex;gap:5px;justify-content:center;align-items:center;height:44px;margin:18px 0 6px}
-.vbars i{width:6px;border-radius:3px;background:#3fb6a8;height:10px;animation:vb 1s ease-in-out infinite}
-.vbars i:nth-child(2){animation-delay:.12s}.vbars i:nth-child(3){animation-delay:.24s}.vbars i:nth-child(4){animation-delay:.36s}.vbars i:nth-child(5){animation-delay:.48s}
-.vbars.idle i{animation:none;height:8px;opacity:.5}
+.vbars i{width:6px;border-radius:3px;background:#3fb6a8;height:6px;transition:height .14s ease}
+.vbars.idle i{height:6px;opacity:.5}
 @keyframes vb{0%,100%{height:10px}50%{height:38px}}
 .vstate{color:var(--mut);font-size:17px}
 .vsay{font-size:27px;font-weight:700;line-height:1.25;margin:16px 4px 22px;min-height:100px;letter-spacing:-.3px}
@@ -1121,6 +1120,7 @@ function voiceResults(R,meal,text){
 // ---------- voice pop-up (MyFitnessPal style) ----------
 let vRec=null;
 function voiceOverlay(meal){
+  try{if(vRec){vRec.onend=null;vRec.abort()}}catch(e){}vRec=null;document.querySelectorAll('.vov').forEach(x=>x.remove());
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   const ov=document.createElement('div');ov.className='vov';
   ov.innerHTML=`<div class="vbox" role="dialog" aria-label="Voice log"><button class="vx" id="vX" aria-label="Close">&#10005;</button>
@@ -1132,8 +1132,8 @@ function voiceOverlay(meal){
   document.body.appendChild(ov);
   let text='',finished=false;
   const say=$('vSay'),state=$('vState'),bars=$('vBars');
-  const close=()=>{try{vRec&&vRec.abort()}catch(e){}vRec=null;ov.remove()};
-  const finish=()=>{if(finished)return;finished=true;try{vRec&&vRec.stop()}catch(e){}vRec=null;
+  const close=()=>{finished=true;try{if(vRec){vRec.onend=null;vRec.abort()}}catch(e){}vRec=null;ov.remove()};
+  const finish=()=>{if(finished)return;finished=true;try{if(vRec){vRec.onend=null;vRec.stop()}}catch(e){}vRec=null;
     const t=text.trim();if(!t){ov.remove();toast('Didn\u2019t hear anything, try again');return}
     bars.classList.add('idle');state.textContent='Working it out\u2026';$('vDone').disabled=true;runAI({text:t},meal,t,ov)};
   $('vX').onclick=close;ov.addEventListener('click',e=>{if(e.target===ov)close()});
@@ -1141,17 +1141,36 @@ function voiceOverlay(meal){
   if(!SR){bars.classList.add('idle');state.textContent='Voice isn\u2019t available here';say.classList.remove('ex');
     say.innerHTML='<textarea id="vT" placeholder="Type, or tap the mic on your keyboard" style="width:100%;min-height:90px;border:0;border-radius:14px;padding:12px;font:inherit;font-size:17px"></textarea>';
     const ta=$('vT');ta.focus();ta.oninput=()=>text=ta.value;return}
-  vRec=new SR();vRec.lang='en-GB';vRec.interimResults=true;vRec.continuous=true;
-  vRec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;text=t;say.classList.remove('ex');say.classList.add('live');say.textContent=t};
-  vRec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){bars.classList.add('idle');state.textContent='Microphone access is off for this app';finished=true}};
-  vRec.onend=()=>{if(!finished&&text.trim())finish();else if(!finished){bars.classList.add('idle');state.textContent='Tap Done when you\u2019re finished, or close and try again'}};
-  try{vRec.start()}catch(e){state.textContent='Couldn\u2019t start the microphone'}
+  // bars move only while words are arriving; flat line when quiet
+  const bi=[...bars.children];let talkT=null,raf=null;
+  const wave=()=>{bi.forEach((b,i)=>b.style.height=(10+Math.random()*30*(i===2?1:i===1||i===3?.8:.55))+'px');raf=setTimeout(wave,110)};
+  const talking=()=>{if(!raf)wave();clearTimeout(talkT);talkT=setTimeout(()=>{clearTimeout(raf);raf=null;bi.forEach(b=>b.style.height='6px')},450)};
+  const quiet=()=>{clearTimeout(raf);raf=null;clearTimeout(talkT);bi.forEach(b=>b.style.height='6px')};
+  let got=false,tries=0;
+  const start=()=>{
+    try{if(vRec){vRec.onend=null;vRec.abort()}}catch(e){}
+    const R=new SR();vRec=R;R.lang='en-GB';R.interimResults=true;R.continuous=true;
+    R.onresult=e=>{got=true;let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;text=t;say.classList.remove('ex');say.classList.add('live');say.textContent=t;talking()};
+    R.onspeechstart=talking;
+    R.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){quiet();bars.classList.add('idle');state.textContent='Microphone access is off for this app';finished=true}};
+    R.onend=()=>{if(R!==vRec)return;quiet();
+      if(finished)return;
+      if(text.trim())return finish();
+      if(tries<2){tries++;state.textContent='Listening\u2026 say the details';return setTimeout(start,250)}  // iPhone sometimes stops early: restart quietly
+      bars.classList.add('idle');state.textContent='Didn\u2019t catch that. Close and try again.'};
+    try{R.start()}catch(e){if(tries<2){tries++;setTimeout(start,300)}else state.textContent='Couldn\u2019t start the microphone. Close and try again.'}
+  };
+  // if no words after 6 s, restart once (fixes the microphone getting stuck)
+  setTimeout(()=>{if(!finished&&!got&&tries<2&&document.body.contains(ov)){tries++;start()}},6000);
+  const oldClose=close;
+  start();
+  document.addEventListener('visibilitychange',function h(){if(document.visibilityState!=='visible'){try{vRec&&vRec.abort()}catch(e){}vRec=null;ov.remove();document.removeEventListener('visibilitychange',h)}});
 }
 async function runAI(body,meal,heard,ov){
   if(!sbc||!user){ov&&ov.remove();toast('Sign in first to use this');return}
   try{body.known=knownFoods();const {data,error}=await sbc.functions.invoke('food-ai',{body});
     let err=error?(error.context&&error.context.json?(await error.context.json().catch(()=>({}))).error:null)||error.message:data&&data.error;
-    ov&&ov.remove();if(err){toast(err);return}
+    ov&&ov.remove();if(err){toast(/api.?key|authentication/i.test(err)?'The AI key on the server is wrong. See the setup steps.':err);return}
     if(!document.getElementById('sheet').classList.contains('open'))openSheet({mode:'log',meal});
     voiceResults(data,data.meal||meal,heard);
   }catch(e){ov&&ov.remove();toast('Couldn\u2019t reach the server, try again')}
@@ -1343,7 +1362,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223140648';
+const APP_V='20261223140849';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
