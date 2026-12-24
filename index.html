@@ -757,7 +757,7 @@ function hl(name,words){let s=esc(name);for(const w of words){if(w.length<2)cont
 function foodRow(f,i,words){
   const pc=pieceInfo(f),srv=f.unit!=='g'&&f.src!=='recipe',pp=pc&&(srv||prefPiece(f));
   const n=pp?1:0,amt=pp?(srv?n:n*pc.per):(lastAmtOf(f)||(f.unit==='g'?(f.serv||100):1));const v=scaled(f,amt);
-  const amtTxt=pp?pieceQty(pc.label,n):f.unit==='g'?r0(amt)+' g':(f.servLabel||(r1(amt)+' serving'+(amt==1?'':'s')));
+  const amtTxt=pp?pieceQty(pc.label,n):f.unit==='g'?gQty(f,amt):(f.servLabel||(r1(amt)+' serving'+(amt==1?'':'s')));
   const sub=`${fmt(v.kcal)} cal, ${esc(amtTxt)}${f.brand&&(f.src!=='gen'||f.aka)?', '+esc(String(f.id).startsWith('arm')?'Armenian':f.brand):''}`;
   return `<div class="fr"><button class="t" data-pick="${i}"><div class="nm">${hl(f.name,words||[])}${f.src==='recipe'?'<span class="tag">Recipe</span>':''}${f.src==='gen'?'<span class="vt">&#10003;</span>':''}</div><div class="sub">${sub}</div></button><button class="plus" data-quick="${i}" aria-label="Add">+</button></div>`}
 let picks=[],sTimer=null,sCtl=null;
@@ -825,6 +825,15 @@ function pieceQty(label,n){const L=String(label||'serving').replace(/\s*\([^)]*\
   return m?`${r1(parseFloat(m[1])*n)} ${m[2]}`:`${r1(n)} \u00d7 ${L}`}
 function lastPcs(f){const v=(S.lastAmts||{})[fkey(f)+'#n'];return v>0?v:(f.unit!=='g'&&f.lastAmt>0?f.lastAmt:null)}
 function prefPiece(f){const p=(S.unitPref||{})[fkey(f)];return p?p==='piece':!!pieceInfo(f)}
+const RAW_YES=/\b(raw|uncooked|chicken|beef|steaks?|mince|minced|pork|lamb|turkey|duck|venison|veal|salmon|cod|haddock|hake|sea ?bass|bream|trout|tilapia|basa|pollock|seabass|halibut|swordfish|tuna steak|fish fillets?|rice|basmati|jasmine|pasta|spaghetti|penne|fusilli|linguine|tagliatelle|macaroni|rigatoni|orzo|noodles?|quinoa|couscous|bulgur|lentils)\b/i;
+const RAW_NO=/\b(cooked|roast|roasted|smoked|tinned|canned|tin|ready|microwave|pouch|boiled|fried|grilled|cured|ham|jerky|basturma|pate|p\u00e2t\u00e9|soup|salad|sandwich|wrap|pizza|pie|nuggets?|kiev|curry|sauce|stock|broth|bowl|meal|crisps?|crackers?|cakes?|pudding|flakes|dried|sushi|bites|dippers|goujons|fingers|katsu|teriyaki|rice cakes?|rice milk|rice pudding|risotto|biryani|untracked|bar)\b/i;
+function isRaw(f){if(!f||f.src==='recipe')return false;const t=(f.name||'')+' '+(f.servLabel||'');if(/\(\s*raw|\braw\b|uncooked/i.test(t))return true;const h=t+' '+(f.brand||'');if(!RAW_YES.test(h)||RAW_NO.test(h))return false;
+  // grains: raw rice/pasta is ~350 kcal per 100 g, cooked ~130-160; only call it raw if the numbers are raw numbers
+  if(/\b(rice|basmati|jasmine|pasta|spaghetti|penne|fusilli|linguine|tagliatelle|macaroni|rigatoni|orzo|noodles?|quinoa|couscous|bulgur|lentils)\b/i.test(h))return f.unit==='g'&&(f.base&&f.base.kcal||0)>=250;
+  // built-in generic foods don't say how they were measured, so leave them unlabelled
+  return f.src!=='gen'}
+const gUnit=f=>'1 g'+(isRaw(f)?' (raw)':'');
+const gQty=(f,g)=>r0(g)+' g'+(isRaw(f)?' (raw)':'');
 function lastAmtOf(f){const m=S.lastAmts||{};const v=m[fkey(f)];return v!=null&&f.unit==='g'?v:(f.lastAmt!=null?f.lastAmt:null)}
 function setLast(f,amt){(S.lastAmts=S.lastAmts||{})[fkey(f)]=amt}
 function seedLast(st){if(st.lastAmts&&st._seeded)return false;st.lastAmts=st.lastAmts||{};
@@ -874,8 +883,9 @@ function foodScreen(f,edit){
   show(edit?'Edit entry':ing?'Add ingredient':'Add food',`
   <div class="card pad"><h3>${esc(f.name)}</h3><div class="mut">${esc(f.brand||'')}${f.code?' &middot; '+esc(f.code):''}</div></div>
   <div class="card">
-    ${pc&&!srvFood?`<div class="field"><label for="uSel">Serving size</label><select id="uSel" style="max-width:190px"><option value="piece"${mode==='piece'?' selected':''}>${esc(pc.label)}</option><option value="g"${mode==='g'?' selected':''}>grams (g)</option></select></div>`:
-      srvFood?`<div class="field"><span>Serving size</span><span class="mut" style="font-size:17px">${esc(pc.label)}</span></div>`:''}
+    ${pc&&!srvFood?`<div class="field"><label for="uSel">Serving size</label><select id="uSel" style="max-width:190px"><option value="piece"${mode==='piece'?' selected':''}>${esc(pc.label)}</option><option value="g"${mode==='g'?' selected':''}>${esc(gUnit(f))}</option></select></div>`:
+      srvFood?`<div class="field"><span>Serving size</span><span class="mut" style="font-size:17px">${esc(pc.label)}</span></div>`:
+      `<div class="field"><span>Serving size</span><span style="font-size:17px;color:var(--blue)">${esc(gUnit(f))}</span></div>`}
     <div class="field"><label for="amt" id="amtL"></label><input id="amt" type="text" inputmode="decimal" enterkeyhint="done" style="max-width:130px;font-size:20px;font-weight:600"></div>
     <div class="field" id="chips" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"></div>
     ${ing?'':`<div class="field"><label>Meal</label>${mealSelect(edit?edit.meal:ctx.meal)}</div>`}
@@ -887,9 +897,9 @@ function foodScreen(f,edit){
     const upd=()=>{const v=scaled(f,grams(+$('amt').value||0));$('calc').innerHTML=`<div><b>${r0(v.kcal)}</b><span class="mut">kcal</span></div><div><b>${r1(v.c)}</b><span class="mut">carbs</span></div><div><b>${r1(v.f)}</b><span class="mut">fat</span></div><div><b>${r1(v.p)}</b><span class="mut">protein</span></div>`};
     const setMode=(m,first)=>{mode=m;const a=$('amt');a.classList.remove('pre');a.dataset.pre='0';a.value=startAmt(m);
       const lp=lastPcs(f);
-      $('amtL').innerHTML=m==='piece'?`Number of servings${lp&&!edit?`<div class="mut" style="font-size:13px">Last time: ${r1(lp)}</div>`:''}`:`Amount (g)${lastG&&!edit?`<div class="mut" style="font-size:13px">Last time: ${r0(lastG)} g</div>`:''}`;
+      $('amtL').innerHTML=m==='piece'?`Number of servings${lp&&!edit?`<div class="mut" style="font-size:13px">Last time: ${r1(lp)}</div>`:''}`:`Number of servings${lastG&&!edit?`<div class="mut" style="font-size:13px">Last time: ${r0(lastG)}</div>`:''}`;
       const ch=m==='piece'?[1,2,3,4,5,6]:[...new Set([lastG,f.serv,50,100,150,200].filter(x=>x>0).map(x=>r0(x)))].slice(0,5);
-      $('chips').innerHTML=ch.map(c=>`<button class="pill" style="padding:8px 14px;font-size:15px" data-g="${c}">${c}${m==='piece'?'':' g'}</button>`).join('');
+      $('chips').innerHTML=ch.map(c=>`<button class="pill" style="padding:8px 14px;font-size:15px" data-g="${c}">${c}</button>`).join('');
       $('chips').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{a.classList.remove('pre');a.value=b.dataset.g;upd()});
       $('perL').innerHTML=(m==='piece'?`Per ${esc(pc.label)}: `+(()=>{const v=scaled(f,grams(1));return `${r0(v.kcal)} kcal &middot; ${r1(v.p)} g protein &middot; ${r1(v.c)} g carbs &middot; ${r1(v.f)} g fat`})():`Per 100 g: ${r0(f.base.kcal)} kcal &middot; ${r1(f.base.p)} g protein &middot; ${r1(f.base.c)} g carbs &middot; ${r1(f.base.f)} g fat`);
       upd();if(!first){try{a.focus({preventScroll:true});preSel(a)}catch(e){}}};
@@ -900,7 +910,7 @@ function foodScreen(f,edit){
       const n=+String($('amt').value).replace(',','.')||0;if(!n)return;const amt=grams(n);
       if(ing){ctx.draft.items.push({food:slim(f),amt});const d=ctx.draft;closeSheet();recipeEditor(d);return}
       const meal=$('mealSel').value,v=scaled(f,amt);
-      const qty=mode==='piece'?pieceQty(pc.label,n):r0(amt)+' g';
+      const qty=mode==='piece'?pieceQty(pc.label,n):gQty(f,amt);
       const e={id:edit?edit.e.id:uid(),name:f.name,brand:f.brand,qty,amt,food:slim(f),...v};if(mode==='piece')e.pcs=n;
       const D=day(curKey());
       if(edit){D[edit.meal]=D[edit.meal].filter(x=>x.id!==edit.e.id)}
@@ -923,7 +933,7 @@ function quickLog(f){
     save();toast(r0(v.kcal)+' cal added to '+MEALS.find(x=>x[0]===ctx.meal)[1]);return}
   const amt=lastAmtOf(f)||(f.unit==='g'?(f.serv||100):1);
   if(ctx.mode==='ingredient'){ctx.draft.items.push({food:slim(f),amt});const d=ctx.draft;closeSheet();recipeEditor(d);return}
-  const v=scaled(f,amt),isG=f.unit==='g';day(curKey())[ctx.meal].push({id:uid(),name:f.name,brand:f.brand,qty:isG?r0(amt)+' g':r1(amt)+' serving'+(amt==1?'':'s'),amt,food:slim(f),...v});
+  const v=scaled(f,amt),isG=f.unit==='g';day(curKey())[ctx.meal].push({id:uid(),name:f.name,brand:f.brand,qty:isG?gQty(f,amt):r1(amt)+' serving'+(amt==1?'':'s'),amt,food:slim(f),...v});
   if(isG)setLast(f,amt);
   S.recent=[{...slim(f),lastAmt:amt},...S.recent.filter(r=>!(r.name===f.name&&r.brand===f.brand))].slice(0,40);save();
   toast(r0(v.kcal)+' cal added to '+MEALS.find(x=>x[0]===ctx.meal)[1]);}
@@ -1781,7 +1791,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261224135311';
+const APP_V='20261224162817';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
