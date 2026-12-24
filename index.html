@@ -430,6 +430,13 @@ body.xfer #view,body.xfer #top{will-change:transform}
 @keyframes dayOutR{from{transform:none}to{transform:translateX(100%)}}
 @keyframes dayInL{from{transform:translateX(-100%)}to{transform:none}}
 .pg-shadow{box-shadow:-10px 0 30px rgba(0,0,0,.10)}
+
+/* barcode camera */
+.scanbox{position:relative;width:100%;aspect-ratio:4/3;border-radius:18px;overflow:hidden;background:#000;margin:0 0 10px}
+.scanbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scanframe{position:absolute;left:5%;right:5%;top:30%;bottom:30%;border:3px solid rgba(255,255,255,.9);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.scanframe i{position:absolute;left:6%;right:6%;top:50%;height:2px;background:#ff3b30;box-shadow:0 0 8px #ff3b30;animation:scanl 1.6s ease-in-out infinite}
+@keyframes scanl{0%,100%{transform:translateY(-28px)}50%{transform:translateY(28px)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -455,6 +462,7 @@ body.xfer #view,body.xfer #top{will-change:transform}
 <div class="sheet" id="sheet"><div class="shead"><button class="circ" id="back" aria-label="Back">&#8592;</button><b id="stitle"></b><span class="sp"><button class="circ hr" id="sright" hidden></button></span><button id="sclose" hidden></button></div><div class="sbody" id="sbody"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/iife/reader/index.js"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 {
@@ -942,16 +950,16 @@ function quickScreen(){
 function createFoodScreen(existing,code){
   const e=existing||null;
   const d=e?{brand:e.brand||'',name:e.name,size:e.servLabel||(e.unit==='g'?r0(e.serv||100)+' g':'1 serving'),per:'1'}:{brand:'',name:'',size:'',per:'1'};
-  show(e?'Edit Food':'Create Food',`<div class="mf">
+  show(e&&e.id?'Edit Food':'Create Food',`<div class="mf">
   <div class="r"><label class="l" for="cfB">Brand Name<small>Optional</small></label><input id="cfB" value="${esc(d.brand)}" placeholder="ex. Campbell's" autocomplete="off"></div>
   <div class="r"><label class="l" for="cfD">Description<small>Required</small></label><input id="cfD" value="${esc(d.name)}" placeholder="ex. Chicken Soup" autocomplete="off"></div>
   <div class="r"><label class="l" for="cfS">Serving Size<small>Required</small></label><input id="cfS" value="${esc(d.size)}" placeholder="ex. 1 cup" autocomplete="off"></div>
   <div class="r"><label class="l" for="cfN">Servings per container<small>Required</small></label><input id="cfN" inputmode="decimal" value="${esc(d.per)}" placeholder="1"></div></div>
-  ${e?'<button class="btn del" id="fDel" style="margin-top:22px">Delete food</button>':''}`,()=>{
+  ${e&&e.id?'<button class="btn del" id="fDel" style="margin-top:22px">Delete food</button>':''}`,()=>{
     const ok=()=>$('cfD').value.trim()&&$('cfS').value.trim()&&+$('cfN').value>0;
     const upd=()=>setRight(!!ok());['cfD','cfS','cfN'].forEach(i=>$(i).oninput=upd);upd();
     if(!e)try{$('cfB').focus({preventScroll:true})}catch(x){}
-    if(e)$('fDel').onclick=()=>{S.foods=S.foods.filter(x=>x.id!==e.id);save();closeSheet()};
+    if(e&&e.id)$('fDel').onclick=()=>{S.foods=S.foods.filter(x=>x.id!==e.id);save();closeSheet()};
   },{form:true,right:{icon:'&#8594;',label:'Next',fn:()=>{
     const info={brand:$('cfB').value.trim(),name:$('cfD').value.trim(),size:$('cfS').value.trim(),per:+$('cfN').value||1};
     if(!info.name||!info.size)return;createFoodNutrition(e,code,info);
@@ -975,18 +983,26 @@ function createFoodNutrition(e,code,info){
   },{form:true,right:{icon:'&#10003;',label:'Save',fn:()=>{
     const n=id=>$(id)?parseFloat(String($(id).value).replace(',','.'))||0:0;
     const g=needG?n('nfG'):g0;if(!(g>0)||!(n('nfK')>0))return;const k=100/g;
-    const f={id:e?e.id:'my'+uid(),name:info.name,brand:info.brand,unit:'g',servLabel:info.size,serv:g,perContainer:info.per,
+    const f={id:e&&e.id?e.id:'my'+uid(),name:info.name,brand:info.brand,unit:'g',servLabel:info.size,serv:g,perContainer:info.per,
       base:{kcal:n('nfK')*k,p:n('nfP')*k,c:n('nfC')*k,f:n('nfF')*k},src:'my',code:code||(e&&e.code)};
-    S.foods=[f,...S.foods.filter(x=>x.id!==f.id)];save();
+    S.foods=[f,...S.foods.filter(x=>x.id!==f.id)];save();if(f.code)shareFood(f);
     if(ctx&&(ctx.mode==='log'||ctx.mode==='ingredient')){stack.pop();stack.pop();foodScreen(f)}else closeSheet();
     toast('Food saved');
   }}});
 }
 
 // ---------- barcode ----------
-let scanner=null,torchOn=false;
+// Fast path: ZXing-C++ compiled to WebAssembly (zxing-wasm 3.1.9) decoding a centred band of each camera frame.
+// Fallback: html5-qrcode if the WASM decoder can't load.
+let scanner=null,torchOn=false,scanLoop=null;
+const ZX_FORMATS=['EAN13','EAN8','UPCA','UPCE','Code128'];
+let zxReady=null;
+function zxPrepare(){if(zxReady)return zxReady;if(!window.ZXingWASM)return Promise.reject(new Error('no zxing'));
+  zxReady=Promise.resolve(ZXingWASM.prepareZXingModule({fireImmediately:true})).catch(e=>{zxReady=null;throw e});return zxReady}
+setTimeout(()=>{try{zxPrepare().catch(()=>{})}catch(e){}},2500); // warm the decoder up so the first scan is instant
 function scanScreen(){
-  show('Scan barcode',`<div id="reader"></div><div class="mut" id="scanMsg" style="text-align:center">Hold the barcode flat inside the box, about 15 cm away.</div>
+  show('Scan barcode',`<div class="scanbox" id="scanBox"><video id="scanVid" playsinline muted autoplay></video><div class="scanframe"><i></i></div></div><div id="reader"></div>
+  <div class="mut" id="scanMsg" style="text-align:center">Point the camera at the barcode.</div>
   <div style="display:flex;justify-content:center;margin-top:8px"><button class="pill" id="torch" style="display:none">Torch</button></div>
   <div class="search" style="margin-top:14px"><input id="bc" inputmode="numeric" placeholder="Or type the barcode number"><button class="chip" style="min-height:44px;padding:0 14px" id="bcGo">Look up</button></div>`,()=>{
     $('bcGo').onclick=()=>lookupCode($('bc').value);
@@ -994,18 +1010,60 @@ function scanScreen(){
   });
 }
 async function startScan(){
-  if(typeof Html5Qrcode==='undefined'){$('scanMsg').textContent='Scanner did not load. Type the number instead.';return}
-  const F=Html5QrcodeSupportedFormats;torchOn=false;
-  scanner=new Html5Qrcode('reader',{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128],verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-  const box=(w,h)=>({width:Math.floor(w*0.88),height:Math.floor(Math.min(h*0.5,w*0.5))});
-  try{
-    await scanner.start({facingMode:'environment'},{fps:15,qrbox:box,aspectRatio:1.333,disableFlip:true,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}},async code=>{if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){};await stopScan();lookupCode(code)});
-    try{const cap=scanner.getRunningTrackCapabilities&&scanner.getRunningTrackCapabilities();if(cap&&cap.torch){const t=$('torch');t.style.display='';t.onclick=async()=>{torchOn=!torchOn;try{await scanner.applyVideoConstraints({advanced:[{torch:torchOn}]})}catch(e){}t.textContent=torchOn?'Torch off':'Torch'}}}catch(e){}
-  }catch(e){await stopScan();const m=$('scanMsg');if(m)m.textContent='Camera not available. Allow camera access for this app in Settings, or type the number.'}
+  torchOn=false;const box=$('scanBox');
+  let ok=false;try{await zxPrepare();ok=true}catch(e){}
+  if(!ok){if(box)box.style.display='none';return startScanFallback()}
+  if(box)box.style.display='';
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){const m=$('scanMsg');if(m)m.textContent='Camera not available. Allow camera access for this app in Settings, or type the number.';return}
+  const vid=$('scanVid');if(!vid){stream.getTracks().forEach(t=>t.stop());return}
+  const track=stream.getVideoTracks()[0];
+  scanner={stream,track,zx:true};
+  try{const cap=track.getCapabilities?track.getCapabilities():{};
+    if(cap.focusMode&&cap.focusMode.includes('continuous'))track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+    if(cap.torch){const t=$('torch');t.style.display='';t.onclick=async()=>{torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){}t.textContent=torchOn?'Torch off':'Torch'}}}catch(e){}
+  vid.srcObject=stream;try{await vid.play()}catch(e){}
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  const me=scanner;
+  const tick=async()=>{
+    if(scanner!==me)return;
+    const vw=vid.videoWidth,vh=vid.videoHeight;
+    if(vw&&vh&&vid.readyState>=2){
+      // centred band: 90% of the width, 40% of the height — where the on-screen frame is
+      const sw=Math.round(vw*.9),sh=Math.round(vh*.4),sx=Math.round((vw-sw)/2),sy=Math.round((vh-sh)/2);
+      const k=Math.min(1,1000/sw);cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);
+      cx.drawImage(vid,sx,sy,sw,sh,0,0,cv.width,cv.height);
+      try{const r=await ZXingWASM.readBarcodes(cx.getImageData(0,0,cv.width,cv.height),{formats:ZX_FORMATS,tryHarder:true,tryRotate:true,tryInvert:false,maxNumberOfSymbols:1});
+        const hit=r&&r.find(x=>x.isValid&&x.text);
+        if(hit&&scanner===me){try{haptic()}catch(e){}await stopScan();return lookupCode(hit.text)}}catch(e){}
+    }
+    if(scanner===me)scanLoop=requestAnimationFrame(tick);
+  };
+  scanLoop=requestAnimationFrame(tick);
 }
-async function stopScan(){if(scanner){const s=scanner;scanner=null;try{await s.stop()}catch(e){}try{s.clear()}catch(e){}}}
-function codeVariants(c){const v=[c];if(c.length===12)v.push('0'+c);if(c.length===13&&c[0]==='0')v.push(c.slice(1));if(c.length===14&&c[0]==='0')v.push(c.slice(1));if(c.length===8)v.push('00000'+c);return [...new Set(v)]}
-async function offLookup(c){const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+c+'.json?fields=code,product_name,product_name_en,generic_name,brands,nutriments,serving_quantity');const j=await r.json();if(j.status!==1||!j.product)return null;const p=j.product;p.product_name=p.product_name||p.product_name_en||p.generic_name;return offFood({...p,code:c})}
+async function startScanFallback(){
+  if(typeof Html5Qrcode==='undefined'){$('scanMsg').textContent='Scanner did not load. Type the number instead.';return}
+  const F=Html5QrcodeSupportedFormats;
+  const h=new Html5Qrcode('reader',{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128],verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+  scanner={h};const box=(w,hh)=>({width:Math.floor(w*0.88),height:Math.floor(Math.min(hh*0.5,w*0.5))});
+  try{await h.start({facingMode:'environment'},{fps:15,qrbox:box,aspectRatio:1.333,disableFlip:true,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}},async code=>{try{haptic()}catch(e){};await stopScan();lookupCode(code)})}
+  catch(e){await stopScan();const m=$('scanMsg');if(m)m.textContent='Camera not available. Allow camera access for this app in Settings, or type the number.'}
+}
+async function stopScan(){
+  if(scanLoop){cancelAnimationFrame(scanLoop);scanLoop=null}
+  if(!scanner)return;const s=scanner;scanner=null;
+  if(s.stream){s.stream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});const v=$('scanVid');if(v)v.srcObject=null}
+  if(s.h){try{await s.h.stop()}catch(e){}try{s.h.clear()}catch(e){}}
+}
+// UPC-E (8 digits) -> UPC-A (12): shops and databases usually store the long form
+function upcEtoA(e){if(!/^[01]\d{7}$/.test(e))return null;const ns=e[0],d=e.slice(1,7),ck=e[7];let m;
+  const l=d[5];if('012'.includes(l))m=d.slice(0,2)+l+'0000'+d.slice(2,5);else if(l==='3')m=d.slice(0,3)+'00000'+d.slice(3,5);else if(l==='4')m=d.slice(0,4)+'00000'+d[4];else m=d.slice(0,5)+'0000'+l;
+  return ns+m+ck}
+function codeVariants(c){const v=[c];if(c.length===12)v.push('0'+c);if(c.length===13&&c[0]==='0')v.push(c.slice(1));if(c.length===14&&c[0]==='0')v.push(c.slice(1),c.slice(1).replace(/^0/,''));
+  if(c.length===8){const a=upcEtoA(c);if(a)v.push(a,'0'+a);v.push('00000'+c)}return [...new Set(v)]}
+const countryOf=c=>{const p=c.replace(/^0+(?=\d{13})/,'');return /^50/.test(p)?'UK':/^629/.test(p)?'AE':/^62[0-8]/.test(p)?'ME':''};
+async function offLookup(c){const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+c+'.json?fields=code,product_name,product_name_en,product_name_ar,generic_name,generic_name_en,brands,nutriments,serving_quantity');const j=await r.json();if(j.status!==1||!j.product)return null;const p=j.product;p.product_name=p.product_name_en||p.product_name||p.generic_name_en||p.generic_name||p.product_name_ar;if(!p.product_name)return null;const f=offFood({...p,code:c});return f&&f.base&&(f.base.kcal||f.base.p||f.base.c||f.base.f)?f:null}
 async function usdaLookup(c){
   const r=await fetch('https://api.nal.usda.gov/fdc/v1/foods/search?api_key=DEMO_KEY&dataType=Branded&pageSize=5&query='+c);if(!r.ok)return null;const j=await r.json();
   const it=(j.foods||[]).find(x=>String(x.gtinUpc||'').replace(/^0+/,'')===c.replace(/^0+/,''));if(!it)return null;
@@ -1013,21 +1071,53 @@ async function usdaLookup(c){
   const name=String(it.description||'').toLowerCase().replace(/\b\w/g,s=>s.toUpperCase());
   return {id:'usda'+c,code:c,name,brand:it.brandOwner||it.brandName||'',unit:'g',base:{kcal:g(/^Energy/),p:g(/^Protein/),c:g(/^Carbohydrate/),f:g(/^Total lipid/)},serv:+it.servingSize&&/g/i.test(it.servingSizeUnit||'')?+it.servingSize:100,src:'off'};
 }
+// shared catalogue: products any MyFitnessBoy user has added (great for UK + Dubai items missing elsewhere)
+async function sharedLookup(vs){
+  if(!sbc||!user)return null;
+  try{const {data,error}=await sbc.from('shared_foods').select('barcode,name,brand,base,serv,serv_label').in('barcode',vs).limit(1);
+    if(error||!data||!data.length)return null;const x=data[0];
+    return {id:'sh'+x.barcode,code:x.barcode,name:x.name,brand:x.brand||'',unit:'g',base:x.base,serv:+x.serv||100,servLabel:x.serv_label||'',src:'off'}}catch(e){return null}
+}
+function shareFood(f){
+  if(!sbc||!user||!f.code||!f.base||f.unit!=='g')return;
+  try{sbc.from('shared_foods').upsert({barcode:String(f.code),name:f.name,brand:f.brand||'',base:f.base,serv:f.serv||100,serv_label:f.servLabel||'',country:countryOf(String(f.code))},{onConflict:'barcode',ignoreDuplicates:true}).then(()=>{},()=>{})}catch(e){}
+}
 async function lookupCode(code){
   await stopScan();
   code=String(code).replace(/\D/g,'');if(!code)return;
   const msg=t=>{const m=$('scanMsg');if(m)m.innerHTML=t};
+  const box=$('scanBox');if(box)box.style.display='none';
   msg('Looking up '+esc(code)+'\u2026');
   const vs=codeVariants(code);
-  const mine=S.foods.find(f=>f.code&&vs.includes(f.code));if(mine){stack.pop();return foodScreen(mine)}
-  let f=null,net=false;
-  for(const c of vs){try{f=await offLookup(c);net=true}catch(e){}if(f)break}
+  const mine=S.foods.find(f=>f.code&&vs.includes(String(f.code)));if(mine){stack.pop();return foodScreen(mine)}
+  let f=await sharedLookup(vs),net=!!f;
+  if(!f){const rs=await Promise.all(vs.map(c=>offLookup(c).then(x=>{net=true;return x}).catch(()=>null)));f=rs.find(Boolean)||null}
   if(!f){for(const c of vs){try{f=await usdaLookup(c);net=true}catch(e){}if(f)break}}
-  if(f){stack.pop();return foodScreen(f)}
+  if(f){f.code=f.code||code;stack.pop();return foodScreen(f)}
   if(!net)return msg('Couldn\'t reach the food databases. Check your connection and try again.');
-  msg('Barcode '+esc(code)+' isn\'t in the databases yet.<br><button class="btn" id="addProd" style="max-width:320px;margin:12px auto 0">Add this product</button><button class="btn sec" id="rescan" style="max-width:320px;margin:10px auto 0">Scan again</button>');
+  msg('Barcode '+esc(code)+' isn\'t in the databases yet.<br><button class="btn" id="labelScan" style="max-width:320px;margin:12px auto 0">Scan the nutrition label</button><button class="btn sec" id="addProd" style="max-width:320px;margin:10px auto 0">Type it in instead</button><button class="btn sec" id="rescan" style="max-width:320px;margin:10px auto 0">Scan again</button>');
+  $('labelScan').onclick=()=>labelPhoto(code);
   $('addProd').onclick=()=>{stack.pop();createFoodScreen(null,code)};
-  $('rescan').onclick=()=>{msg('Hold the barcode flat inside the box, about 15 cm away.');startScan()};
+  $('rescan').onclick=()=>{msg('Point the camera at the barcode.');startScan()};
+}
+// photo of the nutrition label -> AI reads it -> Create Food form prefilled for checking
+function labelPhoto(code){
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.capture='environment';
+  inp.onchange=async()=>{const file=inp.files&&inp.files[0];if(!file)return;
+    const m=$('scanMsg');if(m)m.innerHTML='<div class="spinr"></div>Reading the label\u2026';
+    try{
+      if(!sbc||!user)throw new Error('Sign in first to use this');
+      const image=await shrink(file,1400);
+      const {data,error}=await sbc.functions.invoke('food-ai',{body:{image,known:[],text:'This is a photo of a packaged product\u2019s nutrition label (barcode '+code+'). Return exactly ONE item: the product name and brand if visible, its nutrition PER 100 g exactly as printed on the label (convert kJ to kcal only if kcal is missing), and grams = one serving size in grams from the label, or 100 if no serving size is printed. Do not estimate if the label is readable.'}});
+      const err=error?error.message:data&&data.error;if(err)throw new Error(err);
+      const it=(data.items||[])[0];if(!it)throw new Error('Couldn\u2019t read that label. Try a sharper photo.');
+      const g=Math.max(1,Math.round(+it.grams||100));
+      stack.pop();
+      createFoodScreen({name:it.name||'',brand:it.brand||'',unit:'g',serv:g,servLabel:g+' g',base:{kcal:+it.kcal||0,p:+it.protein||0,c:+it.carbs||0,f:+it.fat||0}},code);
+      toast('Check the details, then tap \u2192');
+    }catch(e){const mm=$('scanMsg');if(mm)mm.innerHTML=esc(e.message||'Couldn\u2019t read that label')+'<br><button class="btn sec" id="labelScan2" style="max-width:320px;margin:10px auto 0">Try another photo</button>';const b=$('labelScan2');if(b)b.onclick=()=>labelPhoto(code)}
+  };
+  inp.click();
 }
 
 // ---------- recipes ----------
@@ -1691,7 +1781,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261224134442';
+const APP_V='20261224135205';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
