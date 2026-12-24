@@ -741,12 +741,16 @@ const ARM=[
 ['Armenian brandy (cognac)',231,0,0,0,40,'կոնյակ коньяк ararat'],
 ['Armenian coffee, no sugar',2,0.1,0.3,0,60,'սուրճ кофе'],
 ].map(([name,kcal,p,c,f,serv,aka],i)=>({id:'arm'+i,name,brand:'Armenian, typical recipe',aka:'armenian հայկական армянский '+aka,unit:'g',base:{kcal,p,c,f},serv,src:'gen'}));
-const allLocal=()=>[...S.foods,...S.recipes.map(recipeFood),...GEN,...ARM];
+// branded products (values from the retailer's label, per 100 g)
+const BRANDED=[
+ {id:'br-waitrose-egg-large',name:'Free Range Large Egg',brand:'Waitrose',aka:'eggs egg whole british blacktail',unit:'g',base:{kcal:143,p:14.1,c:0,f:9.6},serv:56,servLabel:'1 large egg (56 g)',src:'gen'},
+];
+const allLocal=()=>[...S.foods,...S.recipes.map(recipeFood),...BRANDED,...GEN,...ARM];
 function hl(name,words){let s=esc(name);for(const w of words){if(w.length<2)continue;const re=new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/s$/,'')+'\\w*)','ig');s=s.replace(re,'<b>$1</b>')}return s}
 function foodRow(f,i,words){
   const amt=lastAmtOf(f)||(f.unit==='g'?(f.serv||100):1);const v=scaled(f,amt);
   const amtTxt=f.unit==='g'?r0(amt)+' g':(f.servLabel||(r1(amt)+' serving'+(amt==1?'':'s')));
-  const sub=`${fmt(v.kcal)} cal, ${esc(amtTxt)}${f.brand&&(f.src!=='gen'||f.aka)?', '+esc(f.aka?'Armenian':f.brand):''}`;
+  const sub=`${fmt(v.kcal)} cal, ${esc(amtTxt)}${f.brand&&(f.src!=='gen'||f.aka)?', '+esc(String(f.id).startsWith('arm')?'Armenian':f.brand):''}`;
   return `<div class="fr"><button class="t" data-pick="${i}"><div class="nm">${hl(f.name,words||[])}${f.src==='recipe'?'<span class="tag">Recipe</span>':''}${f.src==='gen'?'<span class="vt">&#10003;</span>':''}</div><div class="sub">${sub}</div></button><button class="plus" data-quick="${i}" aria-label="Add">+</button></div>`}
 let picks=[],sTimer=null,sCtl=null;
 function doSearch(q){
@@ -1647,7 +1651,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261223144207';
+const APP_V='20261224121227';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
