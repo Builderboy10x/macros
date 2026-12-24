@@ -492,7 +492,7 @@ function loadS(){
   if(!S)S={goals:{kcal:2500,p:188,c:231,f:92},days:{},foods:[],recipes:[],recent:[]};
   // bring over entries from the first test version
   try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('log-')){const d=k.slice(4),old=JSON.parse(localStorage.getItem(k)||'[]');const dd=day(d);old.forEach(e=>dd.s.push({id:uid(),name:e.name,qty:Math.round(e.grams)+' g',kcal:e.kcal,p:e.protein,c:e.carbs,f:e.fat}));localStorage.removeItem(k);i--}}}catch(e){}
-  migrateGrams(S);
+  migrateGrams(S);dedupeFoods(S);
   try{localStorage.setItem('mfb',JSON.stringify(S))}catch(e){}
 }
 function save(){try{localStorage.setItem('mfb',JSON.stringify(S))}catch(e){}markDirty()}
@@ -757,7 +757,7 @@ function doSearch(q){
   q=q.trim().toLowerCase();clearTimeout(sTimer);if(sCtl)sCtl.abort();
   const words=q.split(/\s+/).filter(Boolean);
   const match=f=>{const h=(f.name+' '+(f.brand||'')+' '+(f.aka||'')).toLowerCase();return words.every(w=>h.includes(w)||(w.length>3&&w.endsWith('s')&&h.includes(w.slice(0,-1))))};
-  const seen=new Set();const recent=S.recent.filter(f=>{const k=f.name+'|'+f.brand;if(seen.has(k))return false;seen.add(k);return true});
+  const seen=new Set();const recent=S.recent.filter(f=>{const k=nKey(f.name)+'|'+nKey(f.brand);if(seen.has(k))return false;seen.add(k);return true});
   let list,head;
   if(sTab==='meals'){const M=(S.meals||[]).filter(x=>!q||x.name.toLowerCase().includes(q.toLowerCase()));
     $('results').innerHTML=`<div class="rh">My Meals</div>`+(M.length?M.map(x=>{const t=tot(x.items);return `<div class="fr"><button class="t" data-mlog="${x.id}"><div class="nm">${esc(x.name)}</div><div class="sub">${fmt(t.kcal)} cal, ${x.items.length} item${x.items.length>1?'s':''}: ${esc(x.items.slice(0,3).map(e=>e.name).join(', '))}${x.items.length>3?'…':''}</div></button><button class="plus" data-mlog="${x.id}" aria-label="Log ${esc(x.name)}">+</button></div>`}).join(''):'<div class="empty">Save a meal from the ••• menu on the Today screen and it shows up here.</div>');
@@ -765,7 +765,7 @@ function doSearch(q){
   if(sTab==='rec'){list=S.recipes.map(recipeFood).filter(match);head='My Recipes'}
   else if(sTab==='mine'){list=S.foods.filter(match);head='My Foods'}
   else if(!q){list=recent.slice(0,25);head='Recently logged'}
-  else{const r=recent.filter(match);const rs=new Set(r.map(f=>f.name+'|'+f.brand));list=[...r,...allLocal().filter(f=>match(f)&&!rs.has(f.name+'|'+f.brand))].slice(0,30);head='Your foods &amp; common foods'}
+  else{const r=recent.filter(match);const rs=new Set(r.map(f=>nKey(f.name)+'|'+nKey(f.brand)));list=[...r,...allLocal().filter(f=>{const k=nKey(f.name)+'|'+nKey(f.brand);if(!match(f)||rs.has(k))return false;rs.add(k);return true})].slice(0,30);head='Your foods &amp; common foods'}
   picks=[...list];
   let html=(sTab==='mine'?`<button class="addrow" id="mkFood">&#65291; Create a food</button>`:sTab==='rec'&&ctx.mode!=='ingredient'?`<button class="addrow" id="mkRec">&#65291; Create a recipe</button>`:'')+`<div class="rh">${head}</div>${list.length?list.map((f,i)=>foodRow(f,i,words)).join(''):`<div class="empty">${sTab==='rec'?'No recipes yet.':sTab==='mine'?'Foods you create appear here.':q?'Nothing in your foods yet.':'Foods you log will show up here.'}</div>`}`;
   const online=sTab==='hist'&&q.length>=2;
@@ -821,6 +821,28 @@ function lastAmtOf(f){const m=S.lastAmts||{};const v=m[fkey(f)];return v!=null&&
 function setLast(f,amt){(S.lastAmts=S.lastAmts||{})[fkey(f)]=amt}
 function seedLast(st){if(st.lastAmts&&st._seeded)return false;st.lastAmts=st.lastAmts||{};
   Object.keys(st.days||{}).sort().forEach(d=>Object.values(st.days[d]).forEach(L=>(L||[]).forEach(e=>{if(e.food&&e.food.unit==='g'&&e.amt>0)st.lastAmts[fkey(e.food)]=e.amt})));st._seeded=1;return true}
+// merge duplicate foods (same name + brand + same nutrition) — MFP import made one copy per serving size
+const nKey=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function dedupeFoods(st){
+  const foods=st.foods||[];if(foods.length<2)return false;
+  const sig=f=>f.unit==='g'?'g':'s:'+nKey(String(f.servLabel||'').replace(/^[\d.\s\/]+/,''));
+  const key=f=>nKey(f.name)+'|'+nKey(f.brand)+'|'+sig(f);
+  // the version you used most recently wins (latest diary entry for that food)
+  const lastK=new Map();
+  Object.keys(st.days||{}).sort().forEach(d=>Object.values(st.days[d]).forEach(L=>(L||[]).forEach(e=>{if(e.food&&e.food.base)lastK.set(key(e.food),e.food.base.kcal)})));
+  (st.recent||[]).slice().reverse().forEach(f=>{if(f.base)lastK.set(key(f),f.base.kcal)});
+  const groups=new Map();foods.forEach(f=>{const k=key(f);(groups.get(k)||groups.set(k,[]).get(k)).push(f)});
+  let n=0;const keep=new Set();
+  for(const [k,g] of groups){if(g.length===1){keep.add(g[0]);continue}n+=g.length-1;
+    const want=lastK.get(k);let best=g[0];
+    if(want!=null)best=g.reduce((a,b)=>Math.abs((b.base.kcal||0)-want)<Math.abs((a.base.kcal||0)-want)?b:a);
+    if(!best.code){const c=g.find(x=>x.code);if(c)best.code=c.code}
+    keep.add(best)}
+  if(!n)return false;
+  st.foods=foods.filter(f=>keep.has(f));
+  const seen=new Set();st.recent=(st.recent||[]).filter(f=>{const k=nKey(f.name)+'|'+nKey(f.brand);if(seen.has(k))return false;seen.add(k);return true});
+  return n;
+}
 function migrateGrams(st){
   let ch=false;const conv=f=>{if(f&&f.unit==='serving'&&f.src!=='recipe'){const g=gramsOf(f.servLabel);if(g>0){ch=true;return toGrams(f,g)}}return f};
   st.foods=(st.foods||[]).map(conv);st.recent=(st.recent||[]).map(conv);
@@ -1105,7 +1127,7 @@ async function pull(){
   if(!data){await push();return}
   const R=data.data||{};R.days=R.days||{};R.foods=R.foods||[];R.recipes=R.recipes||[];R.recent=R.recent||[];R.goals=R.goals||S.goals;
   if(pending||!once){const L=S;S=mergeInto(R,L);S.recent=[...(L.recent||[]),...R.recent].filter((f,i,arr)=>arr.findIndex(g=>g.name===f.name&&g.brand===f.brand)===i).slice(0,40)}else S=R;
-  const mg=migrateGrams(S);
+  const mg=migrateGrams(S)|dedupeFoods(S);
   try{localStorage.setItem('mfb',JSON.stringify(S))}catch(e){}
   if(pending||!once||mg)await push();else setSync('Synced');
   if(!$('sheet').classList.contains('open'))render();
@@ -1459,7 +1481,7 @@ async function initSync(){
 
 document.addEventListener('change',async e=>{if(!e.target||e.target.id!=='impFile')return;const file=e.target.files[0];if(!file)return;
   try{const J=JSON.parse(await file.text());if(!J||!J.days)throw new Error('bad');let n=0;for(const d in J.days)for(const m in J.days[d])n+=(J.days[d][m]||[]).length;
-    mergeInto(S,J);migrateGrams(S);if(J.recent){S.recent=[...(J.recent||[]),...S.recent].filter((f,i,a)=>a.findIndex(g=>g.name===f.name&&g.brand===f.brand)===i).slice(0,40)}
+    mergeInto(S,J);migrateGrams(S);dedupeFoods(S);if(J.recent){S.recent=[...(J.recent||[]),...S.recent].filter((f,i,a)=>a.findIndex(g=>g.name===f.name&&g.brand===f.brand)===i).slice(0,40)}
     save();render();toast('Imported '+n+' entries')}catch(err){toast('That file could not be imported')}
   e.target.value=''});
 
@@ -1669,7 +1691,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261224134116';
+const APP_V='20261224134442';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
