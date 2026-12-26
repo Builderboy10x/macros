@@ -657,7 +657,7 @@ function renderMore(){
   <div class="sec-title">My foods</div><div class="card">${S.foods.length?S.foods.map(f=>`<button class="row" data-myfood="${f.id}"><span><div class="nm">${esc(f.name)}</div><div class="mut">${esc(f.brand||'')}</div></span><span class="k">${fmt(f.base.kcal)} cal</span></button>`).join(''):'<div class="empty">Foods you create appear here.</div>'}</div>
   <button class="btn sec" id="newFood">Create a food</button>
   <div class="sec-title">Your data</div><div class="card pad"><div class="mut">Download a copy of everything you've logged.</div>
-  <button class="btn sec" id="exportBtn">Export all my data</button><label class="btn sec" for="impFile" style="display:grid;place-items:center">Import a file</label><input type="file" id="impFile" accept=".json,application/json" hidden>${user?'<button class="btn del" id="signOut">Sign out</button>':''}</div>
+  <button class="btn sec" id="exportBtn">Export all my data</button><button class="btn sec" id="impOther">Import from another app</button>${user?'<button class="btn del" id="signOut">Sign out</button>':''}</div>
   <p class="mut" style="padding:0 6px">Food data: Open Food Facts (openfoodfacts.org), Open Database Licence. Generic foods use typical published values.</p>`;
 }
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1600)}
@@ -1192,6 +1192,7 @@ $('view').addEventListener('click',e=>{
   if(e.target.id==='signIn')return loginScreen();
   if(e.target.id==='signOut'){if(sbc)sbc.auth.signOut();user=null;try{localStorage.removeItem('mfb_once')}catch(e){}render();return}
   if(e.target.id==='syncNow'){push().then(pull);return}
+  if(e.target.id==='impOther'){importScreen();return}
   if(e.target.id==='exportBtn'){
     const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download='myfitnessboy-backup-'+key(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();
@@ -1579,10 +1580,79 @@ async function initSync(){
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)pull()});
 }
 
+// ---------- import from other apps (MyFitnessBoy backup, Chompass diary/body/sync JSON, Chompass CSVs) ----------
+function importScreen(){
+  openSheet({mode:'import'});
+  show('Import',`<div class="card pad"><h3>Bring your history over</h3><div class="mut">Your old diary and weigh-ins are added to MyFitnessBoy. Nothing you've already logged is changed, and importing the same file twice won't double anything up.</div></div>
+  <div class="sec-title">From Chompass</div><div class="card pad" style="line-height:1.5">
+  <div>1. In Chompass, open <b>Settings</b> and scroll to <b>Data</b>.</div>
+  <div>2. Set <b>Diary range</b> to <b>All</b> and <b>Diary format</b> to <b>JSON</b>, then tap <b>Export diary</b>.</div>
+  <div>3. For weigh-ins too, tap <b>Export body metrics</b>.</div>
+  <div>4. Come back here, tap <b>Choose file</b> and pick the file. Repeat for the second file.</div></div>
+  <div class="sec-title">From a MyFitnessBoy backup</div><div class="card pad"><div class="mut">Pick a file you made with <b>Export all my data</b>.</div></div>
+  <label class="btn" for="impFile" style="display:grid;place-items:center">Choose file</label><input type="file" id="impFile" accept=".json,.csv,application/json,text/csv,text/plain" hidden>
+  <div class="mut" id="impMsg" style="padding:0 4px;text-align:center"></div>`,()=>{});
+}
+const MEALK={breakfast:'b',lunch:'l',dinner:'d',snack:'s',snacks:'s',b:'b',l:'l',d:'d',s:'s'};
+function csvParse(t){const rows=[];let row=[],f='',q=false;t=t.replace(/^\uFEFF/,'');
+  for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"')q=true;else if(ch===','){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x!==''))rows.push(row);row=[]}else f+=ch}
+  row.push(f);if(row.some(x=>x!==''))rows.push(row);return rows}
+function hashId(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
+// one food item from another app -> a MyFitnessBoy entry
+function extEntry(src,date,meal,it,n){
+  const name=String(it.name||'Food').trim(),kcal=+it.kcal||0,p=+it.p||0,c=+it.c||0,f=+it.f||0,g=+it.g||0;
+  const id=src+hashId([date,meal,name,it.time||'',kcal,p,c,f,n].join('|'));
+  let food,qty,amt;
+  if(g>0){food={id:src+'_'+hashId(nKey(name)+'|'+r0(kcal*100/g)),name,brand:'',unit:'g',base:{kcal:kcal*100/g,p:p*100/g,c:c*100/g,f:f*100/g},serv:Math.round(g),src:'my'};amt=g;qty=r0(g)+' g'}
+  else{const sl=it.unitQty&&it.unit?`${r1(it.unitQty)} ${it.unit}`:'1 serving';food={id:src+'_'+hashId(nKey(name)+'|'+sl+'|'+kcal),name,brand:'',unit:'serving',base:{kcal,p,c,f},servLabel:sl,src:'my'};amt=1;qty=sl}
+  return {e:{id,name,brand:'',qty,amt,kcal,p,c,f,food},food,date,meal:MEALK[String(meal||'').toLowerCase()]||'s'};
+}
+function convertImport(text,fname){
+  const out={days:{},foods:[],weights:{},recent:[]},seenF=new Map();let nE=0,nW=0,app='';
+  const add=x=>{if(!x||!/^\d{4}-\d{2}-\d{2}$/.test(x.date))return;const D=out.days[x.date]||(out.days[x.date]={b:[],l:[],d:[],s:[]});D[x.meal].push(x.e);nE++;
+    const k=nKey(x.food.name)+'|'+x.food.unit;seenF.set(k,x.food)};
+  const addW=(d,kg)=>{const day=String(d||'').slice(0,10);kg=+kg;if(/^\d{4}-\d{2}-\d{2}$/.test(day)&&kg>20&&kg<400){out.weights[day]=Math.round(kg*100)/100;nW++}};
+  const t=text.replace(/^\uFEFF/,'').trim();
+  if(t[0]==='{'||t[0]==='['){
+    const J=JSON.parse(t);
+    if(J&&J.days&&!Array.isArray(J.days))return {mfb:J};                       // our own backup
+    const exp=J&&J.export||{};app=String(exp.app||'');
+    if(Array.isArray(J.days)){                                               // Chompass / Fud AI diary JSON
+      J.days.forEach(day=>(day.meals||[]).forEach(m=>(m.items||[]).forEach((it,n)=>add(extEntry('cp',day.date,m.type,{name:it.name,kcal:it.calories,p:it.protein_g,c:it.carbs_g,f:it.fat_g,g:it.quantity_g,time:it.time,unit:it.selected_serving_unit,unitQty:it.selected_serving_quantity},n)))));
+    }
+    if(Array.isArray(J.food_entries))J.food_entries.forEach((it,n)=>{if(it.deleted_at||!it.name)return;   // Chompass sync file
+      add(extEntry('cp',String(it.date||'').slice(0,10),it.meal_type||it.mealType,{name:it.name,kcal:it.calories,p:it.protein_g??it.proteinG,c:it.carbs_g??it.carbsG,f:it.fat_g??it.fatG,g:it.quantity_g??it.quantityG,time:it.time,unit:it.selected_serving_unit,unitQty:it.selected_serving_quantity},n))});
+    if(Array.isArray(J.weights))J.weights.forEach(w=>{if(!w.deleted_at)addW(w.date,w.weight_kg??w.weightKg)});
+  }else{
+    const R=csvParse(t);if(R.length<2)throw new Error('empty');const H=R[0].map(h=>h.trim().toLowerCase());const ix=k=>H.indexOf(k);
+    if(ix('metric')>=0&&ix('value')>=0){app='Chompass';R.slice(1).forEach(r=>{if(r[ix('metric')]==='weight'){const u=(r[ix('unit')]||'kg').toLowerCase();addW(r[ix('timestamp')]||r[ix('date')],u.startsWith('lb')?r[ix('value')]*0.45359237:r[ix('value')])}})}
+    else if(ix('date')>=0&&ix('calories')>=0){app='Chompass';const nm=ix('food')>=0?ix('food'):ix('name');
+      R.slice(1).forEach((r,n)=>add(extEntry('cp',r[ix('date')],r[ix('meal')],{name:r[nm],kcal:r[ix('calories')],p:r[ix('protein_g')],c:r[ix('carbs_g')],f:r[ix('fat_g')],g:r[ix('weight_g')],time:r[ix('time')]},n)))}
+    else if(ix('date')>=0&&(ix('weight')>=0||ix('weight_kg')>=0)){R.slice(1).forEach(r=>addW(r[ix('date')],r[ix('weight_kg')>=0?ix('weight_kg'):ix('weight')]))}
+    else throw new Error('unknown csv');
+  }
+  if(!nE&&!nW)throw new Error('nothing found');
+  out.foods=[...seenF.values()];
+  // most recent foods first, so they show in search history
+  const recent=[];Object.keys(out.days).sort().reverse().forEach(d=>['d','l','b','s'].forEach(m=>out.days[d][m].forEach(e=>{if(recent.length<40&&!recent.some(r=>nKey(r.name)===nKey(e.name)))recent.push(e.food)})));
+  out.recent=recent;return {conv:out,nE,nW,app:app||'file'};
+}
 document.addEventListener('change',async e=>{if(!e.target||e.target.id!=='impFile')return;const file=e.target.files[0];if(!file)return;
-  try{const J=JSON.parse(await file.text());if(!J||!J.days)throw new Error('bad');let n=0;for(const d in J.days)for(const m in J.days[d])n+=(J.days[d][m]||[]).length;
-    mergeInto(S,J);migrateGrams(S);dedupeFoods(S);if(J.recent){S.recent=[...(J.recent||[]),...S.recent].filter((f,i,a)=>a.findIndex(g=>g.name===f.name&&g.brand===f.brand)===i).slice(0,40)}
-    save();render();toast('Imported '+n+' entries')}catch(err){toast('That file could not be imported')}
+  const msg=t=>{const m=$('impMsg');if(m)m.textContent=t};
+  try{const text=await file.text();const r=convertImport(text,file.name);
+    if(r.mfb){const J=r.mfb;let n=0;for(const d in J.days)for(const m in J.days[d])n+=(J.days[d][m]||[]).length;
+      mergeInto(S,J);migrateGrams(S);dedupeFoods(S);if(J.recent){S.recent=[...(J.recent||[]),...S.recent].filter((f,i,a)=>a.findIndex(g=>g.name===f.name&&g.brand===f.brand)===i).slice(0,40)}
+      save();render();msg('Imported '+n+' entries.');toast('Imported '+n+' entries');}
+    else{const J=r.conv;const cnt=()=>Object.values(S.days).reduce((a,x)=>a+['b','l','d','s'].reduce((b,m)=>b+(x[m]||[]).length,0),0);const hadE=cnt(),hadW=Object.values(S.weights||{}).filter(v=>v!=null).length;
+      // keep weights you already logged here; only fill days you don't have
+      const keepW={...J.weights,...(S.weights||{})};mergeInto(S,J);S.weights=keepW;
+      if(S.wStart==null){const w=Object.entries(keepW).filter(([,v])=>v!=null).sort();if(w.length)S.wStart=w[0][1]}
+      S.recent=[...S.recent,...J.recent].filter((f,i,a)=>a.findIndex(g=>nKey(g.name)===nKey(f.name))===i).slice(0,40);
+      dedupeFoods(S);save();render();
+      const nE=cnt()-hadE,nW=Object.values(S.weights||{}).filter(v=>v!=null).length-hadW,days=Object.keys(J.days).length;const parts=[];if(nE)parts.push(nE+' food entr'+(nE==1?'y':'ies')+' over '+days+' day'+(days==1?'':'s'));if(nW)parts.push(nW+' weigh-in'+(nW==1?'':'s'));
+      const t=parts.length?'Imported '+parts.join(' and ')+'.':'Everything in that file is already in your diary.';msg(t);toast(parts.length?'Imported '+parts.join(' + '):'Already imported');}
+  }catch(err){msg("That file couldn't be read. Pick the JSON or CSV file the other app exported.");toast("That file couldn't be imported")}
   e.target.value=''});
 
 
@@ -1791,7 +1861,7 @@ function weightCard(){
 function bucket(L){const m=new Map();for(const [d,v] of L){const dt=new Date(d+'T12:00');const wk=new Date(dt);wk.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=key(wk);const a=m.get(k)||[];a.push(v);m.set(k,a)}return [...m].map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)/a.length])}
 
 // ---------- auto-update: load the newest version when one is published ----------
-const APP_V='20261224162817';
+const APP_V='20261226110452';
 async function checkUpdate(){
   try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
     if(m&&m[1]!==APP_V&&m[1]!=='__BUILD__'){if(document.querySelector('#sheet.open'))return;location.replace(location.pathname+'?v='+m[1])}}catch(e){}
